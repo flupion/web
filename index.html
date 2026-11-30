@@ -8,9 +8,6 @@
   <!-- Tailwind CSS para diseño ligero y totalmente adaptable a móvil -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Three.js r128 (única librería 3D, sin dependencias adicionales) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
   <style>
     /* Estilos base ligeros y desplazamiento vertical fluido en móvil y Google Sites */
     html, body {
@@ -24,28 +21,6 @@
       overflow-x: hidden;
       overflow-y: auto;
       -webkit-tap-highlight-color: transparent;
-    }
-
-    /* Contenedor compacto y ligero para la escena 3D */
-    #visor-3d {
-      width: 100%;
-      height: 170px;
-      position: relative;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 50%, #152238 0%, #090e1a 80%);
-      touch-action: pan-y;
-    }
-
-    @media (min-width: 640px) {
-      #visor-3d {
-        height: 220px;
-      }
-    }
-
-    #visor-3d canvas {
-      display: block;
-      width: 100% !important;
-      height: 100% !important;
     }
 
     /* Pulso suave del piloto EN VIVO */
@@ -102,28 +77,7 @@
     </header>
 
     <!-- ===================================================================== -->
-    <!-- 2. VISUALIZADOR 3D ULTRALIGERO EN THREE.JS                            -->
-    <!-- ===================================================================== -->
-    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
-      <div id="visor-3d" aria-label="Visualización 3D de frecuencias de Radio Traviesa">
-        <!-- Etiqueta superpuesta mínima -->
-        <div class="absolute top-2 left-2.5 z-10 pointer-events-none flex items-center gap-1.5 bg-slate-950/75 px-2.5 py-1 rounded-full border border-orange-500/30">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-orange-400">Estudio 3D</span>
-          <span class="text-[10px] text-slate-400 hidden sm:inline">· Toca una esfera o desliza para girar</span>
-        </div>
-
-        <button
-          id="btn-ocultar-3d"
-          type="button"
-          class="absolute top-2 right-2.5 z-10 bg-slate-950/80 hover:bg-slate-800 text-slate-300 text-[10px] font-semibold px-2.5 py-1 rounded-full border border-slate-700 transition"
-        >
-          Ocultar 3D
-        </button>
-      </div>
-    </section>
-
-    <!-- ===================================================================== -->
-    <!-- 3. REPRODUCTOR PRINCIPAL DEL PROGRAMA SELECCIONADO                    -->
+    <!-- 2. REPRODUCTOR PRINCIPAL DEL PROGRAMA SELECCIONADO                    -->
     <!-- ===================================================================== -->
     <section
       aria-live="polite"
@@ -153,29 +107,8 @@
       </div>
 
       <!-- Contenedor del reproductor incrustado de iVoox -->
-      <div id="zona-reproductor" class="rounded-xl overflow-hidden bg-slate-950 border border-slate-800">
+      <div id="zona-reproductor" class="rounded-xl overflow-hidden bg-slate-950 border border-slate-800 min-h-[200px]">
         <!-- Se rellena dinámicamente -->
-      </div>
-
-      <!-- Botones directos anti-bloqueo para móvil y Google Sites -->
-      <div class="flex flex-wrap items-center gap-2 pt-0.5">
-        <a
-          id="activo-enlace-ivoox"
-          href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="flex-1 min-w-[160px] text-center px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#ff6600] hover:bg-orange-500 text-slate-950 transition shadow"
-        >
-          Escuchar directamente en iVoox ↗
-        </a>
-
-        <button
-          id="btn-copiar-enlace"
-          type="button"
-          class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-200 border border-slate-700 transition"
-        >
-          Copiar enlace
-        </button>
       </div>
     </section>
 
@@ -474,9 +407,11 @@
   <!-- ======================================================================= -->
   <!-- LÓGICA DE APLICACIÓN Y ESCENA 3D LIGERA                                 -->
   <!-- ======================================================================= -->
+  <!-- LÓGICA DE APLICACIÓN LIGERA                                             -->
+  <!-- ======================================================================= -->
   <script>
     document.addEventListener("DOMContentLoaded", function () {
-      // Guardar el HTML limpio antes de crear el canvas 3D
+      // Guardar una copia limpia del HTML inicial antes de manipular el DOM
       var HTML_BASE_LIMPIO = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 
       var CLAVE_ADMIN = "Radio1995";
@@ -489,57 +424,55 @@
       var indiceActivo = 0;
       var desbloqueado = false;
       var accionTrasClave = null;
-      var visor3dVisible = true;
+      var temporizadorToast = null;
 
       document.getElementById("texto-version").textContent = VERSION_PARRILLA;
 
       // ---------------------------------------------------------------------
-      // 1. UTILIDADES DE ALMACENAMIENTO Y NOTIFICACIONES
+      // 1. UTILIDADES DE ALMACENAMIENTO, PARSEO Y SEGURIDAD
       // ---------------------------------------------------------------------
       function cargarListaProgramas() {
         try {
           var guardado = localStorage.getItem(STORAGE_KEY);
           if (guardado) {
-            var parsed = JSON.parse(guardado);
-            if (Array.isArray(parsed)) return parsed;
+            var lista = JSON.parse(guardado);
+            if (Array.isArray(lista) && lista.length > 0) {
+              return lista;
+            }
           }
-        } catch (e) {}
+        } catch (err) {
+          // Ignorar errores de almacenamiento en iframes restringidos
+        }
         return JSON.parse(JSON.stringify(PROGRAMAS_INICIALES));
       }
 
       function guardarListaProgramas() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(programas));
-        } catch (e) {}
+        } catch (err) {
+          // Ignorar si localStorage no está disponible
+        }
       }
 
-      function mostrarToast(texto) {
-        var toast = document.getElementById("toast-aviso");
-        toast.textContent = texto;
-        toast.classList.remove("hidden");
-        clearTimeout(toast._t);
-        toast._t = setTimeout(function () {
-          toast.classList.add("hidden");
-        }, 3000);
+      function extraerIdIvoox(texto) {
+        if (!texto) return "107938590";
+        var limpio = String(texto).trim();
+        var matchRf = limpio.match(/_rf_(\d+)_/i);
+        if (matchRf && matchRf[1]) return matchRf[1];
+        var matchPlayer = limpio.match(/player_ej_(\d+)_/i);
+        if (matchPlayer && matchPlayer[1]) return matchPlayer[1];
+        var matchNum = limpio.match(/\b(\d{6,12})\b/);
+        if (matchNum && matchNum[1]) return matchNum[1];
+        return "107938590";
       }
 
-      function escapar(str) {
-        return String(str || "")
+      function escaparHtml(texto) {
+        return String(texto || "")
           .replace(/&/g, "&amp;")
           .replace(/</g, "&lt;")
           .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      function extraerIdIvoox(entrada) {
-        if (!entrada) return "";
-        var limpio = entrada.trim();
-        if (/^\d+$/.test(limpio)) return limpio;
-        var m1 = limpio.match(/_rf_(\d+)_/i);
-        if (m1 && m1[1]) return m1[1];
-        var m2 = limpio.match(/player_ej_(\d+)_/i);
-        if (m2 && m2[1]) return m2[1];
-        return "";
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
       }
 
       function obtenerUrlPrograma(prog) {
@@ -549,209 +482,19 @@
         return URL_IVOOX_DEFAULT;
       }
 
-      // ---------------------------------------------------------------------
-      // 2. ESCENA 3D LIGERA EN THREE.JS (BAJO CONSUMO EN MÓVIL)
-      // ---------------------------------------------------------------------
-      var contenedor3d = document.getElementById("visor-3d");
-      var escena = null, camara = null, renderizador = null;
-      var nucleo = null, aroExterior = null, grupoNodos = null;
-      var barras3d = [];
-      var esferasNodos = [];
-      var anguloCamara = 0;
-      var arrastrando = false;
-      var ultimoX = 0;
-
-      function iniciarEscena3DLigera() {
-        if (typeof THREE === "undefined" || !contenedor3d) return;
-        try {
-          escena = new THREE.Scene();
-
-          var ancho = Math.max(1, contenedor3d.clientWidth);
-          var alto = Math.max(1, contenedor3d.clientHeight);
-          camara = new THREE.PerspectiveCamera(45, ancho / alto, 0.1, 60);
-          camara.position.set(0, 3.2, 8.2);
-          camara.lookAt(0, 0.2, 0);
-
-          // Renderizador ligero sin sombras complejas ni sobre-muestreo excesivo
-          renderizador = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
-          renderizador.setSize(ancho, alto);
-          renderizador.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-          contenedor3d.appendChild(renderizador.domElement);
-
-          // Luces simples
-          escena.add(new THREE.AmbientLight(0xffffff, 0.9));
-          var luzNaranja = new THREE.PointLight(0xff6600, 2.2, 20);
-          luzNaranja.position.set(3, 4, 4);
-          escena.add(luzNaranja);
-
-          var luzCian = new THREE.PointLight(0x06b6d4, 1.8, 20);
-          luzCian.position.set(-4, 3, 3);
-          escena.add(luzCian);
-
-          // Núcleo central de radio (icosaedro + malla wireframe)
-          nucleo = new THREE.Mesh(
-            new THREE.IcosahedronGeometry(0.95, 1),
-            new THREE.MeshStandardMaterial({
-              color: 0xff6600,
-              emissive: 0xff6600,
-              emissiveIntensity: 0.45,
-              roughness: 0.3,
-              metalness: 0.6
-            })
-          );
-          nucleo.position.y = 0.45;
-          escena.add(nucleo);
-
-          aroExterior = new THREE.Mesh(
-            new THREE.TorusGeometry(1.55, 0.035, 10, 48),
-            new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.75 })
-          );
-          aroExterior.rotation.x = Math.PI / 2.3;
-          aroExterior.position.y = 0.45;
-          escena.add(aroExterior);
-
-          // 16 barras circulares ligeras de frecuencia
-          var geoBarra = new THREE.BoxGeometry(0.12, 0.8, 0.12);
-          for (var i = 0; i < 16; i++) {
-            var a = (i / 16) * Math.PI * 2;
-            var barra = new THREE.Mesh(
-              geoBarra,
-              new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xff6600 : 0x06b6d4 })
-            );
-            barra.position.set(Math.cos(a) * 2.1, -0.35, Math.sin(a) * 2.1);
-            escena.add(barra);
-            barras3d.push(barra);
-          }
-
-          // Grupo de esferas orbitales (1 por programa)
-          grupoNodos = new THREE.Group();
-          escena.add(grupoNodos);
-          actualizarNodos3D();
-
-          // Interacción táctil y ratón ligera
-          var dom = renderizador.domElement;
-          var raycaster = new THREE.Raycaster();
-          var puntero = new THREE.Vector2();
-          var inicioTap = { x: 0, y: 0 };
-
-          dom.addEventListener("pointerdown", function (e) {
-            arrastrando = true;
-            ultimoX = e.clientX;
-            inicioTap = { x: e.clientX, y: e.clientY };
-          });
-
-          window.addEventListener("pointermove", function (e) {
-            if (!arrastrando) return;
-            var dx = e.clientX - ultimoX;
-            ultimoX = e.clientX;
-            anguloCamara -= dx * 0.008;
-          });
-
-          window.addEventListener("pointerup", function (e) {
-            if (!arrastrando) return;
-            arrastrando = false;
-            var mov = Math.hypot(e.clientX - inicioTap.x, e.clientY - inicioTap.y);
-            if (mov < 10 && esferasNodos.length > 0) {
-              var rect = dom.getBoundingClientRect();
-              puntero.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-              puntero.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-              raycaster.setFromCamera(puntero, camara);
-              var hits = raycaster.intersectObjects(esferasNodos, false);
-              if (hits.length > 0 && typeof hits[0].object.userData.idx === "number") {
-                seleccionarPrograma(hits[0].object.userData.idx);
-              }
-            }
-          });
-
-          window.addEventListener("resize", ajustarTamano3D);
-          animar3D();
-        } catch (err) {
-          contenedor3d.style.display = "none";
-        }
+      function mostrarToast(mensaje) {
+        var toast = document.getElementById("toast-aviso");
+        if (!toast) return;
+        toast.textContent = mensaje;
+        toast.classList.remove("hidden");
+        if (temporizadorToast) clearTimeout(temporizadorToast);
+        temporizadorToast = setTimeout(function () {
+          toast.classList.add("hidden");
+        }, 3200);
       }
-
-      function actualizarNodos3D() {
-        if (!grupoNodos) return;
-        while (grupoNodos.children.length > 0) {
-          grupoNodos.remove(grupoNodos.children[0]);
-        }
-        esferasNodos = [];
-
-        var total = programas.length;
-        if (total === 0) return;
-
-        for (var i = 0; i < total; i++) {
-          var ang = (i / total) * Math.PI * 2;
-          var activo = i === indiceActivo;
-          var colorHex = programas[i].color || COLORES[i % COLORES.length];
-
-          var esfera = new THREE.Mesh(
-            new THREE.SphereGeometry(activo ? 0.42 : 0.28, 16, 16),
-            new THREE.MeshStandardMaterial({
-              color: new THREE.Color(colorHex),
-              emissive: new THREE.Color(activo ? 0xff6600 : colorHex),
-              emissiveIntensity: activo ? 0.85 : 0.35
-            })
-          );
-          esfera.position.set(Math.cos(ang) * 3.1, 0.35, Math.sin(ang) * 3.1);
-          esfera.userData.idx = i;
-          grupoNodos.add(esfera);
-          esferasNodos.push(esfera);
-        }
-      }
-
-      function ajustarTamano3D() {
-        if (!renderizador || !camara || !contenedor3d || !visor3dVisible) return;
-        var w = Math.max(1, contenedor3d.clientWidth);
-        var h = Math.max(1, contenedor3d.clientHeight);
-        camara.aspect = w / h;
-        camara.updateProjectionMatrix();
-        renderizador.setSize(w, h);
-      }
-
-      var reloj = typeof THREE !== "undefined" ? new THREE.Clock() : null;
-      function animar3D() {
-        requestAnimationFrame(animar3D);
-        if (!visor3dVisible || !renderizador || !reloj) return;
-
-        var t = reloj.getElapsedTime();
-        if (nucleo) {
-          nucleo.rotation.y = t * 0.6;
-          nucleo.rotation.x = Math.sin(t * 0.8) * 0.2;
-        }
-        if (aroExterior) {
-          aroExterior.rotation.z = t * 0.5;
-        }
-        for (var i = 0; i < barras3d.length; i++) {
-          var esc = 0.35 + Math.abs(Math.sin(t * 4 + i * 0.5)) * 1.15;
-          barras3d[i].scale.y = esc;
-        }
-
-        if (!arrastrando) {
-          anguloCamara += 0.004;
-        }
-        camara.position.x = Math.sin(anguloCamara) * 8.2;
-        camara.position.z = Math.cos(anguloCamara) * 8.2;
-        camara.lookAt(0, 0.2, 0);
-
-        renderizador.render(escena, camara);
-      }
-
-      document.getElementById("btn-ocultar-3d").addEventListener("click", function () {
-        visor3dVisible = !visor3dVisible;
-        var seccion3d = contenedor3d.parentElement;
-        if (visor3dVisible) {
-          contenedor3d.style.height = "";
-          this.textContent = "Ocultar 3D";
-          ajustarTamano3D();
-        } else {
-          contenedor3d.style.height = "40px";
-          this.textContent = "Mostrar 3D";
-        }
-      });
 
       // ---------------------------------------------------------------------
-      // 3. RENDERIZADO DE REPRODUCTOR Y LISTA DE PROGRAMAS
+      // 2. RENDERIZADO DE REPRODUCTOR Y LISTA DE PROGRAMAS
       // ---------------------------------------------------------------------
       function seleccionarPrograma(idx) {
         if (programas.length === 0) return;
@@ -759,201 +502,90 @@
         indiceActivo = idx;
         renderizarReproductor();
         renderizarListaProgramas();
-        actualizarNodos3D();
       }
 
       function renderizarReproductor() {
         var zona = document.getElementById("zona-reproductor");
-        var enlace = document.getElementById("activo-enlace-ivoox");
-
         if (programas.length === 0) {
-          document.getElementById("activo-numero").textContent = "VACÍO";
-          document.getElementById("activo-categoria").textContent = "Sin programas";
+          document.getElementById("activo-numero").textContent = "SIN PROGRAMAS";
+          document.getElementById("activo-categoria").textContent = "Parrilla vacía";
           document.getElementById("activo-duracion").textContent = "--:--";
-          document.getElementById("activo-titulo").textContent = "No hay programas en la parrilla";
-          document.getElementById("activo-descripcion").textContent = "Pulsa «Gestionar» arriba para añadir nuevos programas o restaurar la lista.";
+          document.getElementById("activo-titulo").textContent = "No hay programas disponibles";
+          document.getElementById("activo-descripcion").textContent = "Pulsa Gestionar para añadir un nuevo episodio.";
           zona.innerHTML = "";
-          enlace.href = URL_IVOOX_DEFAULT;
           return;
         }
 
         var prog = programas[indiceActivo] || programas[0];
-        var urlDirecta = obtenerUrlPrograma(prog);
+        var numTexto = "PROG. " + String(indiceActivo + 1).padStart(2, "0");
+        var idAudio = extraerIdIvoox(prog.ivooxId || prog.ivooxUrl);
 
-        document.getElementById("activo-numero").textContent = "PROG. " + String(indiceActivo + 1).padStart(2, "0");
-        document.getElementById("activo-categoria").textContent = prog.categoria;
-        document.getElementById("activo-duracion").textContent = prog.duracion || "15:00";
-        document.getElementById("activo-titulo").textContent = prog.titulo;
-        document.getElementById("activo-descripcion").textContent = prog.descripcion;
-        enlace.href = urlDirecta;
+        document.getElementById("activo-numero").textContent = numTexto;
+        document.getElementById("activo-categoria").textContent = prog.categoria || "Emisora Escolar";
+        document.getElementById("activo-duracion").textContent = prog.duracion || "";
+        document.getElementById("activo-titulo").textContent = prog.titulo || "Programa de Radio Traviesa";
+        document.getElementById("activo-descripcion").textContent = prog.descripcion || "";
 
-        if (prog.ivooxId) {
-          var srcPlayer = "https://www.ivoox.com/player_ej_" + encodeURIComponent(prog.ivooxId) + "_6_1.html?c1=ff6600";
-          zona.innerHTML =
-            '<iframe src="' + srcPlayer + '" ' +
-            'title="Reproductor iVoox: ' + escapar(prog.titulo) + '" ' +
-            'width="100%" height="135" frameborder="0" loading="lazy" ' +
-            'allow="autoplay; encrypted-media" scrolling="no" class="block w-full"></iframe>';
-        } else {
-          zona.innerHTML =
-            '<div class="p-3 text-xs text-slate-300 flex items-center justify-between gap-2">' +
-            '<span>Episodio sin reproductor incrustado. Usa el botón naranja inferior para abrirlo.</span>' +
-            '</div>';
-        }
+        zona.innerHTML =
+          '<iframe id="iframe-ivoox-' + escaparHtml(idAudio) + '" ' +
+          'src="https://www.ivoox.com/player_ej_' + encodeURIComponent(idAudio) + '_6_1.html?c1=ff6600" ' +
+          'width="100%" height="200" frameborder="0" allowfullscreen="" scrolling="no" ' +
+          'loading="lazy" title="Reproductor iVoox: ' + escaparHtml(prog.titulo) + '" ' +
+          'class="block w-full h-[215px] sm:h-[200px] bg-slate-950"></iframe>';
       }
 
       function renderizarListaProgramas() {
-        var lista = document.getElementById("lista-programas");
+        var contenedor = document.getElementById("lista-programas");
         var contador = document.getElementById("contador-programas");
         contador.textContent = programas.length + (programas.length === 1 ? " programa" : " programas");
-        lista.innerHTML = "";
 
         if (programas.length === 0) {
-          lista.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">No hay programas en la lista.</p>';
+          contenedor.innerHTML =
+            '<p class="text-xs text-slate-400 text-center py-4">' +
+            'No hay programas en la lista. Pulsa <strong>Gestionar</strong> para añadir uno.' +
+            '</p>';
           return;
         }
 
-        programas.forEach(function (prog, idx) {
-          var activo = idx === indiceActivo;
-          var card = document.createElement("article");
-          card.className = "rounded-xl p-3 border transition " + (
-            activo
-              ? "bg-[#ff6600]/15 border-[#ff6600]"
-              : "bg-slate-950/80 border-slate-800 hover:border-slate-700"
-          );
+        var html = "";
+        for (var i = 0; i < programas.length; i++) {
+          var prog = programas[i];
+          var esActivo = i === indiceActivo;
+          var num = "PROG. " + String(i + 1).padStart(2, "0");
+          var bordeClase = esActivo
+            ? "border-[#ff6600] bg-orange-500/10"
+            : "border-slate-800 bg-slate-950/70 hover:border-slate-700";
 
-          card.innerHTML =
-            '<div class="flex items-start justify-between gap-2">' +
+          html +=
+            '<article data-indice="' + i + '" class="tarjeta-programa cursor-pointer rounded-xl border p-2.5 sm:p-3 transition flex items-center justify-between gap-2 ' + bordeClase + '">' +
               '<div class="min-w-0 flex-1">' +
-                '<div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">' +
-                  '<span class="text-orange-400">PROG. ' + String(idx + 1).padStart(2, "0") + '</span>' +
-                  '<span class="text-slate-600">·</span>' +
-                  '<span class="text-cyan-300 truncate">' + escapar(prog.categoria) + '</span>' +
-                  '<span class="text-slate-400 ml-auto flex-shrink-0">' + escapar(prog.duracion || "15:00") + '</span>' +
+                '<div class="flex items-center gap-1.5 text-[10px] sm:text-[11px] font-bold uppercase">' +
+                  '<span class="text-orange-400">' + num + '</span>' +
+                  '<span class="text-slate-500">·</span>' +
+                  '<span class="text-cyan-300 truncate">' + escaparHtml(prog.categoria) + '</span>' +
+                  '<span class="text-slate-500">·</span>' +
+                  '<span class="font-mono text-slate-400">' + escaparHtml(prog.duracion) + '</span>' +
                 '</div>' +
-                '<h4 class="text-sm font-bold text-white mt-0.5 leading-snug">' + escapar(prog.titulo) + '</h4>' +
-                '<p class="text-xs text-slate-400 mt-0.5 line-clamp-2">' + escapar(prog.descripcion) + '</p>' +
+                '<h4 class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">' +
+                  escaparHtml(prog.titulo) +
+                '</h4>' +
               '</div>' +
-            '</div>' +
-            '<div class="mt-2.5 flex items-center gap-2">' +
-              '<button type="button" data-btn="escuchar" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold transition ' + (
-                activo
-                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
-                  : "bg-[#ff6600] hover:bg-orange-500 text-slate-950"
-              ) + '">' +
-                (activo ? "● Seleccionado arriba" : "▶ Cargar reproductor") +
-              '</button>' +
-              (desbloqueado
-                ? '<button type="button" data-btn="borrar" class="py-2 px-3 rounded-lg text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40">Eliminar</button>'
-                : '') +
-            '</div>';
+              '<div class="flex items-center gap-1.5 flex-shrink-0">' +
+                '<button type="button" data-accion="escuchar" data-indice="' + i + '" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold ' + (esActivo ? 'bg-[#ff6600] text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700') + '">' +
+                  (esActivo ? 'Sonando' : 'Escuchar') +
+                '</button>' +
+                '<button type="button" data-accion="eliminar" data-indice="' + i + '" title="Eliminar programa" aria-label="Eliminar programa" class="px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30">' +
+                  '🗑' +
+                '</button>' +
+              '</div>' +
+            '</article>';
+        }
 
-          card.querySelector('[data-btn="escuchar"]').addEventListener("click", function () {
-            seleccionarPrograma(idx);
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          });
-
-          var btnBorrar = card.querySelector('[data-btn="borrar"]');
-          if (btnBorrar) {
-            btnBorrar.addEventListener("click", function () {
-              eliminarPrograma(idx);
-            });
-          }
-
-          lista.appendChild(card);
-        });
+        contenedor.innerHTML = html;
       }
-
-      // Copiar enlace al portapapeles
-      document.getElementById("btn-copiar-enlace").addEventListener("click", function () {
-        var prog = programas[indiceActivo] || programas[0];
-        var url = obtenerUrlPrograma(prog);
-        try {
-          var tmp = document.createElement("textarea");
-          tmp.value = url;
-          tmp.style.position = "fixed";
-          tmp.style.opacity = "0";
-          document.body.appendChild(tmp);
-          tmp.select();
-          document.execCommand("copy");
-          document.body.removeChild(tmp);
-          mostrarToast("Enlace copiado: " + url);
-        } catch (e) {
-          mostrarToast("Enlace: " + url);
-        }
-      });
-
-      // ---------------------------------------------------------------------
-      // 4. SEGURIDAD ("Radio1995") Y GESTIÓN DE PROGRAMAS
-      // ---------------------------------------------------------------------
-      var modalClave = document.getElementById("modal-clave");
-      var modalAdmin = document.getElementById("modal-admin");
-      var inputClave = document.getElementById("input-clave");
-      var errorClave = document.getElementById("error-clave");
-
-      function actualizarEstadoCandado() {
-        document.getElementById("icono-candado").textContent = desbloqueado ? "🔓" : "🔒";
-        renderizarListaProgramas();
-      }
-
-      document.getElementById("btn-abrir-admin").addEventListener("click", function () {
-        if (desbloqueado) {
-          modalAdmin.classList.remove("hidden");
-          modalAdmin.classList.add("flex");
-        } else {
-          inputClave.value = "";
-          inputClave.type = "password";
-          errorClave.classList.add("hidden");
-          modalClave.classList.remove("hidden");
-          modalClave.classList.add("flex");
-          setTimeout(function () { inputClave.focus(); }, 50);
-        }
-      });
-
-      document.getElementById("btn-toggle-clave").addEventListener("click", function () {
-        var esPass = inputClave.type === "password";
-        inputClave.type = esPass ? "text" : "password";
-        this.textContent = esPass ? "Ocultar" : "Ver";
-      });
-
-      document.getElementById("btn-cancelar-clave").addEventListener("click", function () {
-        modalClave.classList.add("hidden");
-        modalClave.classList.remove("flex");
-      });
-
-      document.getElementById("form-clave").addEventListener("submit", function (e) {
-        e.preventDefault();
-        if (inputClave.value === CLAVE_ADMIN) {
-          desbloqueado = true;
-          actualizarEstadoCandado();
-          modalClave.classList.add("hidden");
-          modalClave.classList.remove("flex");
-          modalAdmin.classList.remove("hidden");
-          modalAdmin.classList.add("flex");
-          mostrarToast("Edición desbloqueada");
-        } else {
-          errorClave.classList.remove("hidden");
-          inputClave.focus();
-          inputClave.select();
-        }
-      });
-
-      document.getElementById("btn-cerrar-admin").addEventListener("click", function () {
-        modalAdmin.classList.add("hidden");
-        modalAdmin.classList.remove("flex");
-      });
-
-      document.getElementById("btn-bloquear-admin").addEventListener("click", function () {
-        desbloqueado = false;
-        actualizarEstadoCandado();
-        modalAdmin.classList.add("hidden");
-        modalAdmin.classList.remove("flex");
-        mostrarToast("Edición bloqueada");
-      });
 
       function eliminarPrograma(idx) {
-        if (!desbloqueado || idx < 0 || idx >= programas.length) return;
-        var nombre = programas[idx].titulo;
+        if (idx < 0 || idx >= programas.length) return;
         programas.splice(idx, 1);
         if (indiceActivo >= programas.length) {
           indiceActivo = Math.max(0, programas.length - 1);
@@ -961,56 +593,197 @@
         guardarListaProgramas();
         renderizarReproductor();
         renderizarListaProgramas();
-        actualizarNodos3D();
-        mostrarToast("Eliminado: " + nombre);
+        mostrarToast("Programa eliminado. Descarga index.html en Gestionar para publicarlo.");
       }
 
-      document.getElementById("nuevo-ivoox").addEventListener("input", function () {
-        var id = extraerIdIvoox(this.value);
-        var info = document.getElementById("info-id-ivoox");
-        info.textContent = id
-          ? "✓ ID de iVoox detectado: " + id
-          : "Pega la URL de iVoox para extraer su ID automáticamente.";
+      // ---------------------------------------------------------------------
+      // 3. CONTROL DE CONTRASEÑA ("Radio1995") Y MODALES DE GESTIÓN
+      // ---------------------------------------------------------------------
+      function actualizarEstadoCandado() {
+        var icono = document.getElementById("icono-candado");
+        if (icono) {
+          icono.textContent = desbloqueado ? "🔓" : "🔒";
+        }
+      }
+
+      function abrirModalClave(callback) {
+        accionTrasClave = typeof callback === "function" ? callback : null;
+        var modal = document.getElementById("modal-clave");
+        var input = document.getElementById("input-clave");
+        var error = document.getElementById("error-clave");
+        var btnToggle = document.getElementById("btn-toggle-clave");
+
+        input.value = "";
+        input.type = "password";
+        btnToggle.textContent = "Ver";
+        error.classList.add("hidden");
+
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        setTimeout(function () {
+          input.focus();
+        }, 50);
+      }
+
+      function cerrarModalClave() {
+        var modal = document.getElementById("modal-clave");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        accionTrasClave = null;
+      }
+
+      function abrirModalAdmin() {
+        var modal = document.getElementById("modal-admin");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function cerrarModalAdmin() {
+        var modal = document.getElementById("modal-admin");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      // Delegación de clics en la lista de programas
+      document.getElementById("lista-programas").addEventListener("click", function (e) {
+        var btnEliminar = e.target.closest('[data-accion="eliminar"]');
+        if (btnEliminar) {
+          e.stopPropagation();
+          var idxBorrar = parseInt(btnEliminar.getAttribute("data-indice"), 10);
+          if (desbloqueado) {
+            eliminarPrograma(idxBorrar);
+          } else {
+            abrirModalClave(function () {
+              eliminarPrograma(idxBorrar);
+            });
+          }
+          return;
+        }
+
+        var tarjeta = e.target.closest(".tarjeta-programa");
+        if (tarjeta) {
+          var idxSel = parseInt(tarjeta.getAttribute("data-indice"), 10);
+          seleccionarPrograma(idxSel);
+          var zonaRep = document.getElementById("zona-reproductor");
+          if (zonaRep && zonaRep.scrollIntoView) {
+            zonaRep.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        }
       });
 
+      // Eventos del modal de contraseña
+      document.getElementById("btn-toggle-clave").addEventListener("click", function () {
+        var input = document.getElementById("input-clave");
+        var oculto = input.type === "password";
+        input.type = oculto ? "text" : "password";
+        this.textContent = oculto ? "Ocultar" : "Ver";
+      });
+
+      document.getElementById("btn-cancelar-clave").addEventListener("click", cerrarModalClave);
+
+      document.getElementById("modal-clave").addEventListener("click", function (e) {
+        if (e.target === this) cerrarModalClave();
+      });
+
+      document.getElementById("form-clave").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var input = document.getElementById("input-clave");
+        var error = document.getElementById("error-clave");
+
+        if (input.value === CLAVE_ADMIN) {
+          desbloqueado = true;
+          actualizarEstadoCandado();
+          var pendiente = accionTrasClave;
+          cerrarModalClave();
+          if (pendiente) {
+            pendiente();
+          } else {
+            abrirModalAdmin();
+          }
+        } else {
+          error.classList.remove("hidden");
+          input.focus();
+          input.select();
+        }
+      });
+
+      // Eventos del modal de administración
+      document.getElementById("btn-abrir-admin").addEventListener("click", function () {
+        if (desbloqueado) {
+          abrirModalAdmin();
+        } else {
+          abrirModalClave(abrirModalAdmin);
+        }
+      });
+
+      document.getElementById("btn-cerrar-admin").addEventListener("click", cerrarModalAdmin);
+
+      document.getElementById("modal-admin").addEventListener("click", function (e) {
+        if (e.target === this) cerrarModalAdmin();
+      });
+
+      document.getElementById("btn-bloquear-admin").addEventListener("click", function () {
+        desbloqueado = false;
+        actualizarEstadoCandado();
+        cerrarModalAdmin();
+        mostrarToast("Edición bloqueada.");
+      });
+
+      // Extracción en tiempo real del ID de iVoox al escribir o pegar enlace
+      document.getElementById("nuevo-ivoox").addEventListener("input", function () {
+        var idDetectado = extraerIdIvoox(this.value);
+        document.getElementById("info-id-ivoox").textContent =
+          "ID de audio iVoox detectado: " + idDetectado;
+      });
+
+      // Añadir nuevo programa
       document.getElementById("form-nuevo-programa").addEventListener("submit", function (e) {
         e.preventDefault();
-        if (!desbloqueado) return;
+        if (!desbloqueado) {
+          abrirModalClave(abrirModalAdmin);
+          return;
+        }
 
-        var rawUrl = document.getElementById("nuevo-ivoox").value.trim();
+        var rawIvoox = document.getElementById("nuevo-ivoox").value.trim();
         var titulo = document.getElementById("nuevo-titulo").value.trim();
         var categoria = document.getElementById("nuevo-categoria").value.trim();
         var duracion = document.getElementById("nuevo-duracion").value.trim();
         var descripcion = document.getElementById("nuevo-descripcion").value.trim();
 
         if (!titulo || !categoria || !duracion || !descripcion) {
-          mostrarToast("Rellena todos los campos obligatorios (*)");
+          mostrarToast("Completa todos los campos obligatorios (*).");
           return;
         }
 
-        var id = extraerIdIvoox(rawUrl);
-        var urlFinal = /^https?:\/\//i.test(rawUrl)
-          ? rawUrl
-          : (id ? "https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_" + id + "_1.html" : URL_IVOOX_DEFAULT);
+        var idAudio = extraerIdIvoox(rawIvoox);
+        var urlAudio = /^https?:\/\//i.test(rawIvoox)
+          ? rawIvoox
+          : "https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_" + idAudio + "_1.html";
 
         programas.push({
           id: "prog-" + Date.now(),
           titulo: titulo,
-          ivooxId: id,
-          ivooxUrl: urlFinal,
+          ivooxId: idAudio,
+          ivooxUrl: urlAudio,
           categoria: categoria,
           duracion: duracion,
           descripcion: descripcion,
           color: COLORES[programas.length % COLORES.length]
         });
 
+        indiceActivo = programas.length - 1;
         guardarListaProgramas();
+        renderizarReproductor();
+        renderizarListaProgramas();
+
         this.reset();
-        document.getElementById("info-id-ivoox").textContent = "Pega la URL de iVoox para extraer su ID automáticamente.";
-        seleccionarPrograma(programas.length - 1);
-        mostrarToast("Programa añadido. Descarga index.html para publicar.");
+        document.getElementById("info-id-ivoox").textContent =
+          "Pega la URL de iVoox para extraer su ID automáticamente.";
+        cerrarModalAdmin();
+        mostrarToast("Programa añadido. Descarga index.html para publicarlo.");
       });
 
+      // Restaurar parrilla original
       document.getElementById("btn-restaurar-lista").addEventListener("click", function () {
         if (!desbloqueado) return;
         programas = JSON.parse(JSON.stringify(PLANTILLA_POR_DEFECTO));
@@ -1018,52 +791,58 @@
         guardarListaProgramas();
         renderizarReproductor();
         renderizarListaProgramas();
-        actualizarNodos3D();
-        mostrarToast("Parrilla original restaurada");
+        mostrarToast("Lista original restaurada.");
       });
 
-      // ---------------------------------------------------------------------
-      // 5. DESCARGA LIMPIA DE index.html PARA GITHUB PAGES
-      // ---------------------------------------------------------------------
+      // Descargar archivo index.html limpio con los cambios incrustados
       document.getElementById("btn-descargar-index").addEventListener("click", function () {
         if (!desbloqueado) return;
 
-        var nuevaVer = "v" + Date.now();
-        var vIni = "/*__VERSION_START__*/";
-        var vFin = "/*__VERSION_END__*/";
-        var pIni = "/*__PROGRAMAS_START__*/";
-        var pFin = "/*__PROGRAMAS_END__*/";
+        var ahora = new Date();
+        var nuevaVersion =
+          "v" +
+          ahora.getFullYear() +
+          String(ahora.getMonth() + 1).padStart(2, "0") +
+          String(ahora.getDate()).padStart(2, "0") +
+          "_" +
+          String(ahora.getHours()).padStart(2, "0") +
+          String(ahora.getMinutes()).padStart(2, "0");
 
-        var escReg = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
-        var jsonSeg = JSON.stringify(programas, null, 4).replace(/<\/script>/gi, "<\\/script>");
+        var htmlFinal = HTML_BASE_LIMPIO.replace(/<base\b[^>]*>/gi, "");
 
-        var htmlFinal = HTML_BASE_LIMPIO
-          .replace(/<base\b[^>]*>/gi, "")
-          .replace(/<canvas\b[^>]*>[\s\S]*?<\/canvas>/gi, "")
-          .replace(new RegExp(escReg(vIni) + "[\\s\\S]*?" + escReg(vFin)), function () {
-            return vIni + ' const VERSION_PARRILLA = "' + nuevaVer + '"; ' + vFin;
-          })
-          .replace(new RegExp(escReg(pIni) + "[\\s\\S]*?" + escReg(pFin)), function () {
-            return pIni + " const PROGRAMAS_INICIALES = " + jsonSeg + "; " + pFin;
-          });
+        htmlFinal = htmlFinal.replace(
+          /\/\*__VERSION_START__\*\/[\s\S]*?\/\*__VERSION_END__\*\//,
+          function () {
+            return '/*__VERSION_START__*/ const VERSION_PARRILLA = "' + nuevaVersion + '"; /*__VERSION_END__*/';
+          }
+        );
+
+        htmlFinal = htmlFinal.replace(
+          /\/\*__PROGRAMAS_START__\*\/[\s\S]*?\/\*__PROGRAMAS_END__\*\//,
+          function () {
+            return '/*__PROGRAMAS_START__*/ const PROGRAMAS_INICIALES = ' + JSON.stringify(programas, null, 2) + '; /*__PROGRAMAS_END__*/';
+          }
+        );
 
         var blob = new Blob([htmlFinal], { type: "text/html;charset=utf-8" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = "index.html";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        var urlDescarga = URL.createObjectURL(blob);
+        var enlace = document.createElement("a");
+        enlace.href = urlDescarga;
+        enlace.download = "index.html";
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        setTimeout(function () {
+          URL.revokeObjectURL(urlDescarga);
+        }, 1000);
 
-        mostrarToast("Descargado index.html listo para GitHub Pages");
+        mostrarToast("Archivo index.html descargado (" + nuevaVersion + ").");
       });
 
-      // Arranque inicial
+      // Inicialización inicial de la interfaz
+      actualizarEstadoCandado();
       renderizarReproductor();
       renderizarListaProgramas();
-      iniciarEscena3DLigera();
     });
   </script>
 </body>
