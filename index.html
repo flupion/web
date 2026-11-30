@@ -1,0 +1,2941 @@
+<!DOCTYPE html>
+<html lang="es"><head><base href="https://214518864-atari-embeds.googleusercontent.com/embeds/928209f300890cc864ba5f6dbbfbf517/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
+      <script>
+        (function() {
+          if (window.__atariInitRender) {
+            window.__atariInitRender(false);
+            return;
+          }
+          var isLiquid = false;
+          var guardsInstalled = false;
+          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
+          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
+          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
+          var XLINK_NS = 'http://www.w3.org/1999/xlink';
+          var origPreventDefault = Event.prototype.preventDefault;
+          var origStopPropagation = Event.prototype.stopPropagation;
+          var origStopImmediatePropagation =
+              Event.prototype.stopImmediatePropagation;
+          var origAddEventListener = EventTarget.prototype.addEventListener;
+          var origRemoveEventListener =
+              EventTarget.prototype.removeEventListener;
+          var origWindowStop = window.stop ? window.stop.bind(window) : null;
+          var origElementRemove = Element.prototype.remove;
+          var origGetAttribute = Element.prototype.getAttribute;
+          var origGetAttributeNS = Element.prototype.getAttributeNS;
+          var origHasAttribute = Element.prototype.hasAttribute;
+          var origHasAttributeNS = Element.prototype.hasAttributeNS;
+          var origSetAttribute = Element.prototype.setAttribute;
+          var origSetAttributeNS = Element.prototype.setAttributeNS;
+          var origSetAttributeNode = Element.prototype.setAttributeNode;
+          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
+          var origRemoveAttribute = Element.prototype.removeAttribute;
+          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
+          var origComposedPath = Event.prototype.composedPath;
+          var origCreateElement = Document.prototype.createElement;
+          var origCreateElementNS = Document.prototype.createElementNS;
+          var validatingEvents =
+              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+          var activeDeferredListeners = null;
+          var inProgrammaticClick = 0;
+
+          function isLinkElement(el) {
+            var tag = el && el.tagName && el.tagName.toLowerCase();
+            return tag === 'a' || tag === 'area';
+          }
+
+          function hasLinkHref(link) {
+            return origHasAttribute.call(link, 'href') ||
+                origHasAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns the href of an HTML or SVG link, which may only have the
+          // legacy xlink:href attribute.
+          function getLinkHref(link) {
+            return origGetAttribute.call(link, 'href') ||
+                origGetAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          function removeLinkHref(link) {
+            origRemoveAttribute.call(link, 'href');
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns whether the link downloads a file that the app created,
+          // which doesn't send data to other sites.
+          function isLocalDownloadLink(link, href) {
+            return origHasAttribute.call(link, 'download') &&
+                LOCAL_DOWNLOAD_URL_RE.test(href);
+          }
+
+          function isRefreshValue(val) {
+            return String(val || '').trim().toLowerCase() === 'refresh';
+          }
+
+          function purgeMetaRefresh(root) {
+            if (!root || !root.querySelectorAll) return;
+            var metas = root.querySelectorAll('meta[http-equiv]');
+            for (var i = 0; i < metas.length; i++) {
+              if (isRefreshValue(
+                  origGetAttribute.call(metas[i], 'http-equiv'))) {
+                origElementRemove.call(metas[i]);
+              }
+            }
+            var frames = root.querySelectorAll('iframe, frame, object, embed');
+            for (var j = 0; j < frames.length; j++) {
+              origElementRemove.call(frames[j]);
+            }
+          }
+
+          function getParentOrHost(node) {
+            if (!node) return null;
+            if (node.parentElement) return node.parentElement;
+            var parent = node.parentNode;
+            return parent && parent.host ? parent.host : null;
+          }
+
+          function findLinkFromNode(startNode, requireHref) {
+            var el = startNode;
+            while (el && el !== document) {
+              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
+                return el;
+              }
+              el = getParentOrHost(el);
+            }
+            return null;
+          }
+
+          function findLinkFromEvent(e) {
+            if (origComposedPath) {
+              try {
+                var path = origComposedPath.call(e);
+                for (var i = 0; i < path.length; i++) {
+                  var node = path[i];
+                  if (isLinkElement(node) && hasLinkHref(node)) {
+                    return node;
+                  }
+                }
+              } catch (err) {}
+            }
+            return findLinkFromNode(e.target, true);
+          }
+
+          // Keeps the app from opening popups, navigating its frame, and
+          // adding meta refresh tags. document.open() keeps the window, its
+          // prototypes, and the document, so these are installed once per
+          // frame rather than on every render.
+          function installNavigationGuards() {
+            try {
+              Object.defineProperty(window, 'open', {
+                value: function() {
+                  return null;
+                },
+                writable: false,
+                configurable: false
+              });
+            } catch (err) {
+              window.open = function() {
+                return null;
+              };
+            }
+            if (window.navigation && window.navigation.addEventListener) {
+              origAddEventListener.call(
+                  window.navigation, 'navigate', function(e) {
+                    if (!e.cancelable || e.destination.sameDocument) return;
+                    if (e.downloadRequest !== null &&
+                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
+                      return;
+                    }
+                    origPreventDefault.call(e);
+                  }, true);
+            }
+            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentWindow');
+            if (iframeWinDesc && iframeWinDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentWindow', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentDocument');
+            if (iframeDocDesc && iframeDocDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentDocument', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            Document.prototype.createElement = function(tagName, options) {
+              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
+                return origCreateElement.call(this, 'div', options);
+              }
+              return origCreateElement.apply(this, arguments);
+            };
+            if (origCreateElementNS) {
+              Document.prototype.createElementNS = function(ns, qName, opts) {
+                var local = String(qName || '').split(':').pop();
+                if (FORBIDDEN_TAG_RE.test(local)) {
+                  return origCreateElement.call(this, 'div');
+                }
+                return origCreateElementNS.apply(this, arguments);
+              };
+            }
+            var origClick = HTMLElement.prototype.click;
+            HTMLElement.prototype.click = function() {
+              var link = findLinkFromNode(this, true);
+              if (link) {
+                var clickHref = (getLinkHref(link) || '').trim();
+                if (!clickHref.startsWith('#') &&
+                    !isLocalDownloadLink(link, clickHref)) {
+                  return;
+                }
+              }
+              inProgrammaticClick++;
+              try {
+                return origClick.apply(this, arguments);
+              } finally {
+                inProgrammaticClick--;
+              }
+            };
+            function isMetaRefreshAttr(el, name, value) {
+              return el && el.tagName &&
+                  el.tagName.toLowerCase() === 'meta' &&
+                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
+                  isRefreshValue(value);
+            }
+            function validateIfActiveLink(el) {
+              if (!activeDeferredListeners || !isLinkElement(el) ||
+                  !hasLinkHref(el)) {
+                return;
+              }
+              var curHref = (getLinkHref(el) || '').trim();
+              if (!curHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    activeDeferredListeners.event, el, curHref,
+                    activeDeferredListeners.programmatic);
+              }
+            }
+            Element.prototype.setAttribute = function(name, value) {
+              if (isMetaRefreshAttr(this, name, value)) {
+                origElementRemove.call(this);
+                return;
+              }
+              var res = origSetAttribute.apply(this, arguments);
+              if (String(name || '').toLowerCase() === 'href') {
+                validateIfActiveLink(this);
+              }
+              return res;
+            };
+            if (origSetAttributeNS) {
+              Element.prototype.setAttributeNS = function(ns, name, value) {
+                var local = String(name || '');
+                if (local.includes(':')) local = local.split(':').pop();
+                if (isMetaRefreshAttr(this, local, value)) {
+                  origElementRemove.call(this);
+                  return;
+                }
+                var res = origSetAttributeNS.apply(this, arguments);
+                if (local.toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNode) {
+              Element.prototype.setAttributeNode = function(attr) {
+                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNode.apply(this, arguments);
+                if (attr && String(attr.name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNodeNS) {
+              Element.prototype.setAttributeNodeNS = function(attr) {
+                var name = attr && (attr.localName || attr.name);
+                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNodeNS.apply(this, arguments);
+                if (String(name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            function wrapHrefSetter(ctor) {
+              if (!ctor || !ctor.prototype) return;
+              var hrefDesc = Object.getOwnPropertyDescriptor(
+                  ctor.prototype, 'href');
+              if (hrefDesc && hrefDesc.set) {
+                Object.defineProperty(ctor.prototype, 'href', {
+                  get: hrefDesc.get,
+                  set: function(value) {
+                    hrefDesc.set.call(this, value);
+                    validateIfActiveLink(this);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            if (typeof HTMLAnchorElement !== 'undefined') {
+              wrapHrefSetter(HTMLAnchorElement);
+            }
+            if (typeof HTMLAreaElement !== 'undefined') {
+              wrapHrefSetter(HTMLAreaElement);
+            }
+            if (typeof HTMLMetaElement !== 'undefined') {
+              var desc = Object.getOwnPropertyDescriptor(
+                  HTMLMetaElement.prototype, 'httpEquiv');
+              if (desc && desc.set) {
+                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
+                  get: desc.get,
+                  set: function(value) {
+                    if (isRefreshValue(value)) {
+                      origElementRemove.call(this);
+                      return;
+                    }
+                    desc.set.call(this, value);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            Event.prototype.stopPropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopPropagation.apply(this, arguments);
+            };
+            Event.prototype.stopImmediatePropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopImmediatePropagation.apply(this, arguments);
+            };
+            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
+                Event.prototype, 'cancelBubble');
+            if (cancelBubbleDesc && cancelBubbleDesc.set) {
+              Object.defineProperty(Event.prototype, 'cancelBubble', {
+                get: cancelBubbleDesc.get,
+                set: function(val) {
+                  if (val && validatingEvents && validatingEvents.has(this)) {
+                    return;
+                  }
+                  cancelBubbleDesc.set.call(this, val);
+                },
+                configurable: true,
+                enumerable: true
+              });
+            }
+            function wrapAddEventListener(origFn) {
+              return function(type, listener, options) {
+                var res = origFn.apply(this, arguments);
+                if (activeDeferredListeners &&
+                    type === activeDeferredListeners.type) {
+                  origRemoveEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                  origAddEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                }
+                return res;
+              };
+            }
+            var origWinAdd = window.addEventListener || origAddEventListener;
+            EventTarget.prototype.addEventListener =
+                wrapAddEventListener(origAddEventListener);
+            if (typeof Window !== 'undefined' && Window.prototype) {
+              try {
+                Window.prototype.addEventListener =
+                    wrapAddEventListener(origWinAdd);
+              } catch (err) {}
+            }
+            try {
+              window.addEventListener = wrapAddEventListener(origWinAdd);
+            } catch (err) {}
+            function observeMutations(target) {
+              if (!target || typeof MutationObserver === 'undefined') return;
+              new MutationObserver(function(mutations) {
+                if (activeDeferredListeners) {
+                  for (var i = 0; i < mutations.length; i++) {
+                    var m = mutations[i];
+                    if (m.type === 'attributes' &&
+                        isLinkElement(m.target) &&
+                        hasLinkHref(m.target)) {
+                      var mHref = (getLinkHref(m.target) || '').trim();
+                      if (!mHref.startsWith('#')) {
+                        handleLiquidExternalLink(
+                            activeDeferredListeners.event, m.target, mHref,
+                            activeDeferredListeners.programmatic);
+                      }
+                    }
+                  }
+                }
+                purgeMetaRefresh(target);
+              }).observe(target, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['http-equiv', 'href']
+              });
+            }
+            observeMutations(document);
+            if (Element.prototype.attachShadow) {
+              var origAttachShadow = Element.prototype.attachShadow;
+              Element.prototype.attachShadow = function() {
+                var sr = origAttachShadow.apply(this, arguments);
+                observeMutations(sr);
+                return sr;
+              };
+            }
+          }
+
+          // Returns the URL of an absolute or protocol-relative href, or null.
+          function parseAbsoluteUrl(href) {
+            var candidate =
+                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
+            try {
+              return new URL(candidate);
+            } catch (err) {
+              return null;
+            }
+          }
+
+          // Opens the link in a new tab through the Google redirector, which
+          // warns users before they leave for another site.
+          function routeThroughRedirector(link, url) {
+            var redirectUrl = url.href;
+            if (url.origin !== 'https://www.google.com' ||
+                url.pathname !== '/url' ||
+                !url.searchParams.has('q')) {
+              redirectUrl = 'https://www.google.com/url?q=' +
+                  encodeURIComponent(url.href);
+            }
+            origSetAttribute.call(link, 'href', redirectUrl);
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+            origSetAttribute.call(link, 'target', '_blank');
+            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
+          }
+
+          // Lets Liquid App links open web pages only through the redirector,
+          // and blocks links with other protocols, such as javascript:.
+          // Context menu events rewrite or remove the link attribute so that
+          // "Open link in new tab" also goes through the redirector or is
+          // disabled.
+          function handleLiquidExternalLink(e, link, href, programmatic) {
+            if (isLocalDownloadLink(link, href)) return;
+            if (programmatic || inProgrammaticClick > 0) {
+              removeLinkHref(link);
+              origPreventDefault.call(e);
+              origStopPropagation.call(e);
+              return;
+            }
+            var url = parseAbsoluteUrl(href);
+            var protocol = url ? url.protocol : '';
+            if (protocol === 'http:' || protocol === 'https:') {
+              routeThroughRedirector(link, url);
+            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
+              if (e.type === 'contextmenu') {
+                removeLinkHref(link);
+              } else {
+                origPreventDefault.call(e);
+                origStopPropagation.call(e);
+              }
+            }
+          }
+
+          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
+            if (validatingEvents) {
+              validatingEvents.add(e);
+            }
+            var state = {
+              type: e.type,
+              fn: onBubble,
+              event: e,
+              programmatic: programmatic
+            };
+            activeDeferredListeners = state;
+            function checkTarget(ev) {
+              var targetLink = anchor || findLinkFromEvent(ev);
+              if (!targetLink || !hasLinkHref(targetLink)) return;
+              var latestHref = (getLinkHref(targetLink) || '').trim();
+              if (!latestHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    ev, targetLink, latestHref, programmatic);
+              }
+            }
+            Promise.resolve().then(function() {
+              checkTarget(e);
+              if (activeDeferredListeners === state) {
+                activeDeferredListeners = null;
+              }
+            });
+            function onBubble(ev) {
+              origRemoveEventListener.call(window, ev.type, onBubble, false);
+              checkTarget(ev);
+            }
+            origAddEventListener.call(window, e.type, onBubble, false);
+          }
+
+          function handleLinkClick(e) {
+            var programmatic = inProgrammaticClick > 0;
+            // Find the nearest ancestor link (handles nested icons, spans,
+            // svgs, and shadow DOM).
+            var anchor = findLinkFromEvent(e);
+            if (!anchor) {
+              if (isLiquid) {
+                validateLiquidLinkAfterBubble(e, null, programmatic);
+              }
+              return;
+            }
+
+            if (isLiquid) {
+              validateLiquidLinkAfterBubble(e, anchor, programmatic);
+            }
+            var href = (getLinkHref(anchor) || '').trim();
+            if (!href.startsWith('#')) {
+              if (isLiquid) {
+                handleLiquidExternalLink(e, anchor, href, programmatic);
+              }
+              return;
+            }
+            if (e.type === 'contextmenu') return;
+
+            // Prevent default <base target="_blank"> navigation to a new blank tab.
+            origPreventDefault.call(e);
+            if (!isLiquid) {
+              origStopPropagation.call(e);
+            }
+
+            // Handle empty anchor or top anchor.
+            if (href === '#' || href === '#top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            // Resolve target element by id, falling back to legacy name attribute.
+            var targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch (err) {}
+
+            var targetEl = document.getElementById(targetId);
+            if (!targetEl) {
+              try {
+                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+                targetEl = document.querySelector('[name="' + escaped + '"]');
+              } catch (err) {}
+            }
+
+            // Smoothly scroll to the target within the embed and update URL hash history.
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+              }
+            }
+          }
+
+          function initRender(nextIsLiquid) {
+            isLiquid = isLiquid || !!nextIsLiquid;
+            if (isLiquid) {
+              if (!guardsInstalled) {
+                guardsInstalled = true;
+                installNavigationGuards();
+              } else {
+                try {
+                  window.addEventListener =
+                      EventTarget.prototype.addEventListener;
+                } catch (err) {}
+              }
+              // document.open() removes the window's listeners, so this is
+              // added on every render.
+              origAddEventListener.call(window, 'beforeunload', function(e) {
+                origPreventDefault.call(e);
+                if (origWindowStop) {
+                  origWindowStop();
+                }
+              }, true);
+              purgeMetaRefresh(document);
+            }
+            // Listen during capturing phase to preempt <base target="_blank">.
+            origAddEventListener.call(
+                document, 'click', handleLinkClick, true);
+            if (isLiquid) {
+              origAddEventListener.call(
+                  document, 'auxclick', handleLinkClick, true);
+              origAddEventListener.call(
+                  document, 'contextmenu', handleLinkClick, true);
+            }
+          }
+
+          try {
+            Object.defineProperty(window, '__atariInitRender', {
+              value: initRender,
+              writable: false,
+              configurable: false
+            });
+          } catch (err) {
+            window.__atariInitRender = initRender;
+          }
+          initRender(false);
+        })();
+      </script>
+    
+
+
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Radio Traviesa 3D · IES La Contraviesa</title>
+
+  <!-- Tipografías modernas para lectura clara e identidad de estudio -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS para maquetación responsiva y utilidades -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Configuración de importmap para Three.js y OrbitControls vía CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-estudio: #060913;
+      --naranja-ivoox: #ff6600;
+      --ambar-dorado: #f59e0b;
+      --cian-tech: #06b6d4;
+      --panel-cristal: rgba(9, 15, 29, 0.78);
+      --borde-cristal: rgba(255, 102, 0, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-estudio);
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    h1, h2, h3, .fuente-titulo {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+    }
+
+    /* Escenario 3D a pantalla completa */
+    #contenedor-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 42%, #131c33 0%, #060913 76%);
+    }
+
+    #contenedor-canvas canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      outline: none;
+    }
+
+    /* Superficies translúcidas tipo cristal oscuro */
+    .panel-cristal {
+      background: var(--panel-cristal);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--borde-cristal);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .tarjeta-suave {
+      background: rgba(11, 19, 36, 0.76);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    /* Pulso luminoso para el piloto EN EL AIRE */
+    @keyframes pulsoEnElAire {
+      0%, 100% {
+        opacity: 1;
+        box-shadow: 0 0 10px #ff6600, 0 0 22px rgba(255, 102, 0, 0.85);
+      }
+      50% {
+        opacity: 0.42;
+        box-shadow: 0 0 4px #ff6600;
+      }
+    }
+
+    .punto-directo {
+      animation: pulsoEnElAire 1.6s infinite ease-in-out;
+    }
+
+    /* Barras de ecualizador animadas en cabecera y visualizador simulado */
+    @keyframes barraEcualizador {
+      0%, 100% { transform: scaleY(0.28); }
+      50% { transform: scaleY(1); }
+    }
+
+    .mini-ecualizador span {
+      display: inline-block;
+      width: 3px;
+      height: 15px;
+      border-radius: 999px;
+      background: linear-gradient(to top, #06b6d4, #f59e0b, #ff6600);
+      transform-origin: bottom;
+      animation: barraEcualizador 0.95s infinite ease-in-out;
+    }
+    .mini-ecualizador span:nth-child(2) { animation-delay: 0.18s; }
+    .mini-ecualizador span:nth-child(3) { animation-delay: 0.36s; }
+    .mini-ecualizador span:nth-child(4) { animation-delay: 0.12s; }
+
+    .simulador-onda-barra {
+      transform-origin: bottom;
+      transition: height 0.12s ease;
+    }
+
+    /* Sacudida visual ante contraseña incorrecta */
+    @keyframes sacudidaError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    .sacudida-error {
+      animation: sacudidaError 0.35s ease-in-out;
+    }
+
+    /* Barras de desplazamiento personalizadas */
+    .scroll-estudio::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-estudio::-webkit-scrollbar-track {
+      background: rgba(9, 15, 29, 0.45);
+      border-radius: 999px;
+    }
+    .scroll-estudio::-webkit-scrollbar-thumb {
+      background: rgba(255, 102, 0, 0.35);
+      border-radius: 999px;
+    }
+    .scroll-estudio::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 102, 0, 0.7);
+    }
+
+    input, textarea, select, .texto-seleccionable {
+      user-select: text;
+    }
+
+    .transicion-cajon {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0px}.left-1\/2{left:50%}.right-2\.5{right:0.625rem}.top-1\/2{top:50%}.top-20{top:5rem}.z-10{z-index:10}.z-50{z-index:50}.z-\[60\]{z-index:60}.my-2\.5{margin-top:0.625rem;margin-bottom:0.625rem}.mb-1{margin-bottom:0.25rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.ml-1{margin-left:0.25rem}.ml-auto{margin-left:auto}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-3{margin-top:0.75rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-2{height:0.5rem}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-8{height:2rem}.h-full{height:100%}.max-h-\[235px\]{max-height:235px}.max-h-\[92vh\]{max-height:92vh}.max-h-full{max-height:100%}.w-10{width:2.5rem}.w-2{width:0.5rem}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-8{width:2rem}.w-full{width:100%}.min-w-\[210px\]{min-width:210px}.max-w-5xl{max-width:64rem}.max-w-\[220px\]{max-width:220px}.max-w-md{max-width:28rem}.flex-1{flex:1 1 0%}.flex-shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.flex-row{flex-direction:row}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.items-stretch{align-items:stretch}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-0\.5{gap:0.125rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-6{gap:1.5rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-3\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.875rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.875rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-\[\#ff6600\]\/25{border-color:rgb(255 102 0 / 0.25)}.border-\[\#ff6600\]\/35{border-color:rgb(255 102 0 / 0.35)}.border-\[\#ff6600\]\/40{border-color:rgb(255 102 0 / 0.4)}.border-\[\#ff6600\]\/45{border-color:rgb(255 102 0 / 0.45)}.border-\[\#ff6600\]\/50{border-color:rgb(255 102 0 / 0.5)}.border-amber-400\/30{border-color:rgb(251 191 36 / 0.3)}.border-amber-400\/35{border-color:rgb(251 191 36 / 0.35)}.border-cyan-400\/25{border-color:rgb(34 211 238 / 0.25)}.border-cyan-400\/30{border-color:rgb(34 211 238 / 0.3)}.border-emerald-400\/40{border-color:rgb(52 211 153 / 0.4)}.border-rose-400\/35{border-color:rgb(251 113 133 / 0.35)}.border-rose-400\/40{border-color:rgb(251 113 133 / 0.4)}.border-white\/10{border-color:rgb(255 255 255 / 0.1)}.border-white\/15{border-color:rgb(255 255 255 / 0.15)}.bg-\[\#ff6600\]{--tw-bg-opacity:1;background-color:rgb(255 102 0 / var(--tw-bg-opacity, 1))}.bg-\[\#ff6600\]\/20{background-color:rgb(255 102 0 / 0.2)}.bg-cyan-400{--tw-bg-opacity:1;background-color:rgb(34 211 238 / var(--tw-bg-opacity, 1))}.bg-cyan-500{--tw-bg-opacity:1;background-color:rgb(6 182 212 / var(--tw-bg-opacity, 1))}.bg-cyan-500\/15{background-color:rgb(6 182 212 / 0.15)}.bg-emerald-400{--tw-bg-opacity:1;background-color:rgb(52 211 153 / var(--tw-bg-opacity, 1))}.bg-emerald-500\/20{background-color:rgb(16 185 129 / 0.2)}.bg-rose-500\/15{background-color:rgb(244 63 94 / 0.15)}.bg-rose-500\/20{background-color:rgb(244 63 94 / 0.2)}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.bg-slate-800\/90{background-color:rgb(30 41 59 / 0.9)}.bg-slate-900\/85{background-color:rgb(15 23 42 / 0.85)}.bg-slate-900\/90{background-color:rgb(15 23 42 / 0.9)}.bg-slate-950\/85{background-color:rgb(2 6 23 / 0.85)}.bg-slate-950\/90{background-color:rgb(2 6 23 / 0.9)}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.from-\[\#ff6600\]\/20{--tw-gradient-from:rgb(255 102 0 / 0.2) var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 102 0 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-\[\#ff6600\]\/30{--tw-gradient-from:rgb(255 102 0 / 0.3) var(--tw-gradient-from-position);--tw-gradient-to:rgb(255 102 0 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-amber-500\/10{--tw-gradient-to:rgb(245 158 11 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), rgb(245 158 11 / 0.1) var(--tw-gradient-via-position), var(--tw-gradient-to)}.via-amber-500\/20{--tw-gradient-to:rgb(245 158 11 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), rgb(245 158 11 / 0.2) var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-slate-900\/90{--tw-gradient-to:rgb(15 23 42 / 0.9) var(--tw-gradient-to-position)}.to-slate-950{--tw-gradient-to:#020617 var(--tw-gradient-to-position)}.p-1\.5{padding:0.375rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-4{padding-top:1rem;padding-bottom:1rem}.pb-1{padding-bottom:0.25rem}.pl-3\.5{padding-left:0.875rem}.pr-1{padding-right:0.25rem}.pr-11{padding-right:2.75rem}.pt-1{padding-top:0.25rem}.pt-2{padding-top:0.5rem}.pt-3\.5{padding-top:0.875rem}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-wider{letter-spacing:0.05em}.text-\[\#ff6600\]{--tw-text-opacity:1;color:rgb(255 102 0 / var(--tw-text-opacity, 1))}.text-\[\#ff8533\]{--tw-text-opacity:1;color:rgb(255 133 51 / var(--tw-text-opacity, 1))}.text-amber-100\/90{color:rgb(254 243 199 / 0.9)}.text-amber-200{--tw-text-opacity:1;color:rgb(253 230 138 / var(--tw-text-opacity, 1))}.text-amber-200\/85{color:rgb(253 230 138 / 0.85)}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.text-cyan-200{--tw-text-opacity:1;color:rgb(165 243 252 / var(--tw-text-opacity, 1))}.text-cyan-300{--tw-text-opacity:1;color:rgb(103 232 249 / var(--tw-text-opacity, 1))}.text-cyan-400{--tw-text-opacity:1;color:rgb(34 211 238 / var(--tw-text-opacity, 1))}.text-emerald-300{--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.text-emerald-400{--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.text-rose-200{--tw-text-opacity:1;color:rgb(254 205 211 / var(--tw-text-opacity, 1))}.text-rose-300{--tw-text-opacity:1;color:rgb(253 164 175 / var(--tw-text-opacity, 1))}.text-rose-400{--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.text-slate-100{--tw-text-opacity:1;color:rgb(241 245 249 / var(--tw-text-opacity, 1))}.text-slate-200{--tw-text-opacity:1;color:rgb(226 232 240 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-300\/90{color:rgb(203 213 225 / 0.9)}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-950{--tw-text-opacity:1;color:rgb(2 6 23 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.placeholder-slate-500::placeholder{--tw-placeholder-opacity:1;color:rgb(100 116 139 / var(--tw-placeholder-opacity, 1))}.opacity-0{opacity:0}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-\[\#ff6600\]\/25{--tw-shadow-color:rgb(255 102 0 / 0.25);--tw-shadow:var(--tw-shadow-colored)}.shadow-\[\#ff6600\]\/30{--tw-shadow-color:rgb(255 102 0 / 0.3);--tw-shadow:var(--tw-shadow-colored)}.shadow-cyan-500\/20{--tw-shadow-color:rgb(6 182 212 / 0.2);--tw-shadow:var(--tw-shadow-colored)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.hover\:bg-\[\#ff6600\]\/30:hover{background-color:rgb(255 102 0 / 0.3)}.hover\:bg-\[\#ff7b24\]:hover{--tw-bg-opacity:1;background-color:rgb(255 123 36 / var(--tw-bg-opacity, 1))}.hover\:bg-cyan-400:hover{--tw-bg-opacity:1;background-color:rgb(34 211 238 / var(--tw-bg-opacity, 1))}.hover\:bg-rose-500\/25:hover{background-color:rgb(244 63 94 / 0.25)}.hover\:bg-rose-500\/35:hover{background-color:rgb(244 63 94 / 0.35)}.hover\:bg-slate-700:hover{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-800:hover{--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-800\/90:hover{background-color:rgb(30 41 59 / 0.9)}.hover\:bg-white\/10:hover{background-color:rgb(255 255 255 / 0.1)}.hover\:text-amber-300:hover{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.focus\:border-\[\#ff6600\]:focus{--tw-border-opacity:1;border-color:rgb(255 102 0 / var(--tw-border-opacity, 1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}@media (min-width: 640px){.sm\:ml-0{margin-left:0px}.sm\:inline{display:inline}.sm\:h-11{height:2.75rem}.sm\:w-11{width:2.75rem}.sm\:w-auto{width:auto}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:p-3{padding:0.75rem}.sm\:p-4{padding:1rem}.sm\:p-5{padding:1.25rem}.sm\:px-5{padding-left:1.25rem;padding-right:1.25rem}.sm\:py-3{padding-top:0.75rem;padding-bottom:0.75rem}.sm\:text-\[11px\]{font-size:11px}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}.sm\:text-xs{font-size:0.75rem;line-height:1rem}}@media (min-width: 1024px){.lg\:col-span-6{grid-column:span 6 / span 6}.lg\:w-\[440px\]{width:440px}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:flex-col{flex-direction:column}}@media (min-width: 1280px){.xl\:block{display:block}.xl\:inline-flex{display:inline-flex}}</style></head>
+<body>
+
+  <!-- Contenedor del Escenario 3D a Pantalla Completa -->
+  <div id="contenedor-canvas" aria-label="Estudio virtual 3D de Radio Traviesa"></div>
+
+  <!-- Capa de Interfaz Flotante en Español -->
+  <div class="relative z-10 pointer-events-none flex flex-col justify-between w-full h-full p-2.5 sm:p-4">
+
+    <!-- ===================================================================== -->
+    <!-- BARRA SUPERIOR: IDENTIDAD, ESTADO DE EDICIÓN Y GESTIÓN / PUBLICACIÓN  -->
+    <!-- ===================================================================== -->
+    <header class="pointer-events-auto panel-cristal rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Identidad de la emisora escolar -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-[#ff6600]/30 via-amber-500/20 to-slate-950 border border-[#ff6600]/45 flex items-center justify-center shadow-lg">
+          <div class="mini-ecualizador flex items-end gap-0.5" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-xl font-bold tracking-tight text-white">
+              Radio <span class="text-[#ff6600]">Traviesa</span>
+            </h1>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold tracking-wider uppercase bg-[#ff6600]/20 text-amber-200 border border-[#ff6600]/50">
+              <span class="w-2 h-2 rounded-full bg-[#ff6600] punto-directo"></span>
+              EN EL AIRE
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-300 mt-0.5">
+            IES La Contraviesa · Emisora Escolar en iVoox
+          </p>
+        </div>
+      </div>
+
+      <!-- Indicador permanente de estado de edición + botones de acción -->
+      <div class="flex flex-wrap items-center gap-2 ml-auto sm:ml-0">
+        <!-- Indicador permanente: Edición bloqueada / Edición desbloqueada -->
+        <div id="insignia-estado-edicion" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/35">
+          <svg id="icono-candado-cerrado" class="w-3.5 h-3.5 text-amber-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"></path>
+          </svg>
+          <svg id="icono-candado-abierto" class="w-3.5 h-3.5 text-emerald-400 flex-shrink-0 hidden" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"></path>
+          </svg>
+          <span id="texto-estado-edicion">Edición bloqueada</span>
+          <button id="btn-bloquear-manual" type="button" title="Volver a bloquear la edición" class="hidden ml-1 px-2 py-0.5 rounded-lg text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/40 transition">
+            Bloquear
+          </button>
+        </div>
+
+        <!-- Botón para abrir el panel de añadir/gestionar/publicar -->
+        <button id="btn-abrir-gestion" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition shadow-lg shadow-[#ff6600]/25">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"></path>
+          </svg>
+          <span>Añadir / Publicar</span>
+        </button>
+
+        <!-- Enlace externo al canal oficial de iVoox -->
+        <a href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html" target="_blank" rel="noopener noreferrer" class="hidden xl:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900/85 hover:bg-slate-800 text-cyan-200 border border-cyan-400/30 transition">
+          <span>Canal iVoox</span>
+          <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"></path>
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- ZONA CENTRAL: CONTROLES DE CÁMARA 3D Y PANEL DEL PROGRAMA ACTIVO      -->
+    <!-- ===================================================================== -->
+    <div class="relative flex-1 flex flex-col lg:flex-row items-start justify-between my-2.5 gap-2.5 overflow-hidden">
+
+      <!-- Controles flotantes de cámara 3D a la izquierda -->
+      <div class="pointer-events-auto flex flex-row lg:flex-col gap-2">
+        <button id="btn-vista-general" type="button" title="Volver a la vista general del estudio 3D" class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2 transition border border-cyan-400/25">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"></path>
+          </svg>
+          <span class="hidden sm:inline">Vista general</span>
+        </button>
+
+        <div class="flex gap-1.5">
+          <button id="btn-anterior" type="button" title="Programa anterior" class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 p-2.5 rounded-xl text-xs font-medium flex items-center justify-center transition border border-[#ff6600]/25 flex-1">
+            <svg class="w-4 h-4 text-[#ff6600]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"></path>
+            </svg>
+          </button>
+          <button id="btn-siguiente" type="button" title="Siguiente programa" class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 p-2.5 rounded-xl text-xs font-medium flex items-center justify-center transition border border-[#ff6600]/25 flex-1">
+            <svg class="w-4 h-4 text-[#ff6600]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"></path>
+            </svg>
+          </button>
+        </div>
+
+        <button id="btn-alternar-rotacion" type="button" title="Activar o pausar la rotación automática de cámara" class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-3 py-2.5 rounded-xl text-xs font-medium flex items-center gap-2 transition border border-cyan-400/25">
+          <span id="punto-rotacion" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span class="hidden sm:inline" id="etiqueta-rotacion">Órbita activa</span>
+        </button>
+
+        <button id="btn-mostrar-panel" type="button" title="Mostrar panel del programa seleccionado" class="hidden tarjeta-suave hover:bg-slate-800/90 text-amber-200 px-3 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition border border-[#ff6600]/40">
+          <svg class="w-4 h-4 text-[#ff6600]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"></path>
+          </svg>
+          <span>Abrir reproductor</span>
+        </button>
+
+        <!-- Ayuda rápida -->
+        <div class="hidden xl:block tarjeta-suave rounded-xl p-3 max-w-[220px] text-[11px] text-slate-300/90 leading-relaxed mt-1 border border-white/10">
+          <p class="font-semibold text-[#ff6600] mb-1">Guía del estudio 3D</p>
+          <p>• Haz clic en una estación orbital 3D o en una tarjeta inferior para enfocarla.</p>
+          <p class="mt-1">• Arrastra con el ratón o el dedo para girar la cámara y usa la rueda para acercar.</p>
+        </div>
+      </div>
+
+      <!-- PANEL LATERAL DERECHO DEL PROGRAMA SELECCIONADO -->
+      <aside id="panel-programa-detalle" class="pointer-events-auto panel-cristal rounded-2xl w-full lg:w-[440px] max-h-full overflow-y-auto scroll-estudio p-4 sm:p-5 ml-auto transicion-cajon" aria-live="polite">
+        <div class="flex items-start justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="detalle-numero" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-[#ff6600]/20 text-[#ff8533] border border-[#ff6600]/40">
+              PROG. 01
+            </span>
+            <span id="detalle-categoria" class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+              Movilidad Europea
+            </span>
+            <span id="detalle-duracion" class="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-800/90 text-amber-200 border border-white/10">
+              18:45
+            </span>
+          </div>
+
+          <button id="btn-minimizar-panel" type="button" title="Ocultar panel para ver todo el estudio 3D" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <h2 id="detalle-titulo" class="text-lg sm:text-xl font-bold text-white mt-3 leading-snug">
+          Erasmus+ KA121 - IES La Contraviesa
+        </h2>
+        <p id="detalle-descripcion" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed texto-seleccionable">
+          Experiencias, entrevistas y crónicas del proyecto Erasmus+ KA121 realizadas por el alumnado y profesorado del IES La Contraviesa.
+        </p>
+
+        <!-- Reproductor integrado (iframe oficial de iVoox o visualizador simulado sin ID) -->
+        <div id="contenedor-reproductor" class="mt-4"></div>
+
+        <!-- Pie del panel con enlace a iVoox y botón rápido de eliminar (protegido con contraseña) -->
+        <div class="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-eliminar-actual" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-400/35 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"></path>
+            </svg>
+            <span>Eliminar programa</span>
+          </button>
+
+          <a id="detalle-enlace-ivoox" href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#ff6600]/20 hover:bg-[#ff6600]/30 text-amber-200 border border-[#ff6600]/45 transition">
+            <span>Abrir en iVoox</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"></path>
+            </svg>
+          </a>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- BARRA INFERIOR DE PARRILLA SINCRONIZADA CON LOS NODOS 3D              -->
+    <!-- ===================================================================== -->
+    <footer class="pointer-events-auto panel-cristal rounded-2xl p-2.5 sm:p-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1.5 mb-2">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-200/85">
+          Parrilla de Radio Traviesa · Haz clic en una tarjeta o nodo 3D
+        </span>
+        <div class="flex items-center gap-3">
+          <span id="etiqueta-version-parrilla" class="text-[10px] font-mono text-slate-400">
+            Versión: v1
+          </span>
+          <span id="etiqueta-contador-programas" class="text-[11px] text-[#ff8533] font-bold">
+            4 programas
+          </span>
+        </div>
+      </div>
+      <div id="lista-inferior-programas" class="flex items-stretch gap-2.5 overflow-x-auto scroll-estudio pb-1">
+        <!-- Tarjetas generadas dinámicamente -->
+      </div>
+    </footer>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DE SEGURIDAD: CONTRASEÑA "Radio1995"                              -->
+  <!-- ======================================================================= -->
+  <div id="modal-seguridad" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-seguridad">
+    <div id="tarjeta-modal-seguridad" class="panel-cristal rounded-2xl w-full max-w-md p-6 border border-[#ff6600]/35 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-xl bg-[#ff6600]/20 border border-[#ff6600]/45 flex items-center justify-center text-[#ff6600]">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"></path>
+          </svg>
+        </div>
+        <div>
+          <h3 id="titulo-modal-seguridad" class="text-lg font-bold text-white">
+            Verificación de seguridad
+          </h3>
+          <p id="subtitulo-accion-pendiente" class="text-xs text-amber-300 font-medium">
+            Acceso protegido para edición de parrilla
+          </p>
+        </div>
+      </div>
+
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+        Introduce la contraseña de administración de <strong>Radio Traviesa</strong> para continuar con la acción solicitada.
+      </p>
+
+      <form id="formulario-seguridad" class="space-y-4" novalidate="">
+        <div>
+          <label for="campo-contrasena" class="block text-xs font-semibold text-cyan-200 mb-1.5">
+            Contraseña de edición
+          </label>
+          <div class="relative">
+            <input id="campo-contrasena" type="password" autocomplete="current-password" placeholder="Escribe la contraseña..." class="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#ff6600] transition">
+            <button id="btn-ver-contrasena" type="button" title="Mostrar u ocultar caracteres" aria-label="Mostrar u ocultar caracteres" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-amber-300 transition">
+              <svg id="icono-ojo-mostrar" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+              </svg>
+              <svg id="icono-ojo-ocultar" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88"></path>
+              </svg>
+            </button>
+          </div>
+
+          <p id="mensaje-error-contrasena" class="hidden mt-2 text-xs font-semibold text-rose-400 flex items-center gap-1.5">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"></path>
+            </svg>
+            <span>Contraseña incorrecta. Revisa mayúsculas y números.</span>
+          </p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button id="btn-cancelar-seguridad" type="button" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition shadow-lg shadow-[#ff6600]/25">
+            Verificar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL DE GESTIÓN DE PARRILLA Y DESCARGA PARA PUBLICAR                   -->
+  <!-- ======================================================================= -->
+  <div id="modal-gestion" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-gestion">
+    <div class="panel-cristal rounded-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden border border-[#ff6600]/35">
+      <!-- Cabecera del panel -->
+      <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h3 id="titulo-modal-gestion" class="text-lg sm:text-xl font-bold text-white">
+              Gestión de Parrilla · Radio Traviesa
+            </h3>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Edición desbloqueada
+            </span>
+          </div>
+          <p class="text-xs text-slate-300 mt-1">
+            Añade o elimina programas y descarga el archivo HTML actualizado para subirlo directamente a la web.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-restaurar-defecto" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-amber-200 border border-amber-400/30 transition">
+            Restaurar parrilla por defecto
+          </button>
+          <button id="btn-cerrar-gestion" type="button" title="Cerrar ventana de gestión" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cuerpo: Formulario de alta + Lista actual + Caja destacada de publicación -->
+      <div class="p-5 overflow-y-auto scroll-estudio grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Columna izquierda: Añadir nuevo programa -->
+        <form id="formulario-programa" class="lg:col-span-6 space-y-3.5" novalidate="">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-[#ff8533] uppercase tracking-wide">
+              Añadir nuevo programa
+            </span>
+            <span class="text-[11px] text-slate-400">Campos con * obligatorios</span>
+          </div>
+
+          <div>
+            <label for="entrada-enlace-ivoox" class="block text-xs font-semibold text-slate-200 mb-1">
+              Enlace de iVoox o ID numérico (opcional)
+            </label>
+            <input id="entrada-enlace-ivoox" type="text" placeholder="Ej: https://www.ivoox.com/..._rf_107938590_1.html o dejar vacío" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#ff6600]">
+            <p id="ayuda-id-ivoox" class="mt-1 text-[11px] text-slate-400">
+              Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.
+            </p>
+          </div>
+
+          <div>
+            <label for="entrada-titulo" class="block text-xs font-semibold text-slate-200 mb-1">
+              Título del programa *
+            </label>
+            <input id="entrada-titulo" type="text" required="" placeholder="Ej: Especial Día de Andalucía en La Contraviesa" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#ff6600]">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="entrada-categoria" class="block text-xs font-semibold text-slate-200 mb-1">
+                Categoría *
+              </label>
+              <input id="entrada-categoria" type="text" list="sugerencias-categorias" required="" placeholder="Ej: Movilidad Europea" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#ff6600]">
+              <datalist id="sugerencias-categorias">
+                <option value="Movilidad Europea"></option>
+                <option value="Informativo Juvenil"></option>
+                <option value="Ciencia y Huerto Escolar"></option>
+                <option value="Cultura y Libros"></option>
+                <option value="Comunidad Educativa"></option>
+              </datalist>
+            </div>
+
+            <div>
+              <label for="entrada-duracion" class="block text-xs font-semibold text-slate-200 mb-1">
+                Duración *
+              </label>
+              <input id="entrada-duracion" type="text" required="" placeholder="Ej: 15:30" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#ff6600]">
+            </div>
+          </div>
+
+          <div>
+            <label for="entrada-descripcion" class="block text-xs font-semibold text-slate-200 mb-1">
+              Descripción *
+            </label>
+            <textarea id="entrada-descripcion" rows="3" required="" placeholder="Resumen del contenido y participantes del espacio..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-[#ff6600]"></textarea>
+          </div>
+
+          <div class="pt-1">
+            <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition shadow-lg shadow-cyan-500/20">
+              + Añadir programa a la parrilla
+            </button>
+          </div>
+        </form>
+
+        <!-- Columna derecha: Lista de programas actuales + Publicación definitiva -->
+        <div class="lg:col-span-6 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-cyan-300 uppercase tracking-wide">
+                Programas en parrilla actual
+              </span>
+              <span id="contador-lista-modal" class="text-xs text-slate-400">4 programas</span>
+            </div>
+
+            <div id="lista-programas-modal" class="space-y-2 max-h-[235px] overflow-y-auto scroll-estudio pr-1">
+              <!-- Lista de programas con botón Eliminar -->
+            </div>
+          </div>
+
+          <!-- Bloque destacado de publicación permanente en HTML -->
+          <div class="rounded-2xl p-4 bg-gradient-to-br from-[#ff6600]/20 via-amber-500/10 to-slate-900/90 border border-[#ff6600]/50 shadow-lg space-y-3">
+            <div class="flex items-start gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-[#ff6600] text-slate-950 flex items-center justify-center flex-shrink-0 mt-0.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
+                </svg>
+              </div>
+              <div>
+                <h4 class="text-sm font-bold text-white">
+                  Guardar y publicar cambios en la web
+                </h4>
+                <p class="text-xs text-amber-100/90 leading-relaxed mt-0.5">
+                  Este botón <strong>guarda los cambios permanentemente</strong> dentro del archivo HTML con una nueva versión para que, al subirlo a tu servidor web, todos los visitantes vean los programas actualizados sin caché antigua.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button id="btn-descargar-html-publicar" type="button" class="flex-1 min-w-[210px] inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition shadow-lg shadow-[#ff6600]/30">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"></path>
+                </svg>
+                <span>Descargar HTML para publicar</span>
+              </button>
+
+              <button id="btn-exportar-json" type="button" class="px-3.5 py-3 rounded-xl text-xs font-semibold bg-slate-900/90 hover:bg-slate-800 text-cyan-200 border border-cyan-400/30 transition">
+                Exportar JSON
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Aviso emergente flotante (Toast) -->
+  <div id="aviso-flotante" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300 px-4 py-2.5 rounded-xl panel-cristal border border-[#ff6600]/50 text-xs sm:text-sm font-medium text-white shadow-2xl flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-[#ff6600]"></span>
+    <span id="texto-aviso-flotante">Acción completada</span>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- BLOQUE DELIMITADO DE VERSIÓN Y PROGRAMAS INICIALES (NO ALTERAR MARCAS)  -->
+  <!-- ======================================================================= -->
+  <script>
+    /*__VERSION_START__*/ const VERSION_PARRILLA = "v20261130153418_301"; /*__VERSION_END__*/
+    /*__PROGRAMAS_START__*/ const PROGRAMAS_INICIALES = [
+      {
+            "id": "prog-erasmus-ka121",
+            "titulo": "Erasmus+ KA121 - IES La Contraviesa",
+            "ivooxId": "107938590",
+            "ivooxUrl": "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html",
+            "categoria": "Movilidad Europea",
+            "duracion": "18:45",
+            "descripcion": "Experiencias, entrevistas y crónicas del proyecto Erasmus+ KA121 realizadas por el alumnado y profesorado del IES La Contraviesa.",
+            "color": "#ff6600"
+      }
+]; /*__PROGRAMAS_END__*/
+  </script>
+
+  <!-- ======================================================================= -->
+  <!-- LÓGICA PRINCIPAL DE LA APLICACIÓN Y ESCENA 3D CON THREE.JS              -->
+  <!-- ======================================================================= -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // 1. CAPTURA INMEDIATA DE LA PLANTILLA PRÍSTINA ANTES DE TOCAR EL DOM O THREE.JS
+      const PLANTILLA_HTML_PRISTINA = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+
+      // 2. CONSTANTES DE SEGURIDAD, VERSIÓN Y ALMACENAMIENTO LOCAL
+      const CONTRASENA_ADMIN = "Radio1995";
+      const CLAVE_STORAGE = "radio_traviesa_parrilla_" + VERSION_PARRILLA;
+      const URL_IVOOX_BASE = "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html";
+
+      const PARRILLA_POR_DEFECTO = [
+        {
+          id: "prog-erasmus-ka121",
+          titulo: "Erasmus+ KA121 - IES La Contraviesa",
+          ivooxId: "107938590",
+          ivooxUrl: "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html",
+          categoria: "Movilidad Europea",
+          duracion: "18:45",
+          descripcion: "Experiencias, entrevistas y crónicas del proyecto Erasmus+ KA121 realizadas por el alumnado y profesorado del IES La Contraviesa.",
+          color: "#ff6600"
+        },
+        {
+          id: "prog-informativo-juvenil",
+          titulo: "Informativo Juvenil La Contraviesa",
+          ivooxId: "107938590",
+          ivooxUrl: "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html",
+          categoria: "Informativo Juvenil",
+          duracion: "12:20",
+          descripcion: "Boletín de actualidad escolar con noticias del centro, entrevistas a estudiantes y agenda de actividades culturales y deportivas.",
+          color: "#f59e0b"
+        },
+        {
+          id: "prog-ciencia-huerto",
+          titulo: "Ciencia y Huerto Escolar",
+          ivooxId: "107938590",
+          ivooxUrl: "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html",
+          categoria: "Ciencia y Huerto Escolar",
+          duracion: "15:10",
+          descripcion: "Divulgación científica, sostenibilidad, agricultura mediterránea y proyectos experimentales desarrollados en el huerto del instituto.",
+          color: "#06b6d4"
+        },
+        {
+          id: "prog-cultura-libros",
+          titulo: "Cultura, Libros y Patrimonio",
+          ivooxId: "107938590",
+          ivooxUrl: "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html",
+          categoria: "Cultura y Libros",
+          duracion: "16:05",
+          descripcion: "Recomendaciones literarias, lecturas dramatizadas y entrevistas sobre la historia y tradiciones de la comarca de La Contraviesa.",
+          color: "#fb7185"
+        }
+      ];
+
+      const PALETA_NODOS = ["#ff6600", "#f59e0b", "#06b6d4", "#fb7185", "#22d3ee", "#10b981"];
+
+      // Estado de la sesión
+      let edicionDesbloqueada = false;
+      let accionPendiente = null;
+      let programas = cargarProgramas();
+      let indiceSeleccionado = 0;
+      let estacionActiva = true;
+      let orbitaAutomatica = true;
+      let simuladorReproduciendo = false;
+      let progresoSimulado = 28;
+
+      // Limpiar claves antiguas de otras versiones en localStorage
+      limpiarCacheVersionesAntiguas();
+
+      function limpiarCacheVersionesAntiguas() {
+        try {
+          const prefijo = "radio_traviesa_parrilla_";
+          const clavesBorrar = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith(prefijo) && k !== CLAVE_STORAGE) {
+              clavesBorrar.push(k);
+            }
+          }
+          clavesBorrar.forEach((k) => localStorage.removeItem(k));
+        } catch (err) {
+          // Ignorar si el navegador restringe almacenamiento
+        }
+      }
+
+      function cargarProgramas() {
+        try {
+          const guardado = localStorage.getItem(CLAVE_STORAGE);
+          if (guardado) {
+            const lista = JSON.parse(guardado);
+            if (Array.isArray(lista)) {
+              return lista;
+            }
+          }
+        } catch (err) {
+          console.warn("Cargando programas incrustados en el HTML:", err);
+        }
+        return JSON.parse(JSON.stringify(PROGRAMAS_INICIALES));
+      }
+
+      function guardarProgramasEnStorage() {
+        try {
+          localStorage.setItem(CLAVE_STORAGE, JSON.stringify(programas));
+        } catch (err) {
+          console.warn("No se pudo guardar en localStorage:", err);
+        }
+      }
+
+      function extraerIdIvoox(texto) {
+        if (!texto || typeof texto !== "string") return "";
+        const limpio = texto.trim();
+        if (/^\d+$/.test(limpio)) return limpio;
+
+        const coincidenciaRf = limpio.match(/_rf_(\d+)_/i);
+        if (coincidenciaRf && coincidenciaRf[1]) return coincidenciaRf[1];
+
+        const coincidenciaPlayer = limpio.match(/player_ej_(\d+)_/i);
+        if (coincidenciaPlayer && coincidenciaPlayer[1]) return coincidenciaPlayer[1];
+
+        return "";
+      }
+
+      function mostrarAviso(mensaje) {
+        const aviso = document.getElementById("aviso-flotante");
+        const texto = document.getElementById("texto-aviso-flotante");
+        texto.textContent = mensaje;
+        aviso.classList.remove("opacity-0", "-translate-y-2");
+        aviso.classList.add("opacity-100", "translate-y-0");
+        clearTimeout(aviso._temporizador);
+        aviso._temporizador = setTimeout(() => {
+          aviso.classList.remove("opacity-100", "translate-y-0");
+          aviso.classList.add("opacity-0", "-translate-y-2");
+        }, 3400);
+      }
+
+      function escaparHtml(cadena) {
+        return String(cadena || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      // =====================================================================
+      // 3. ESCENA 3D INTERACTIVA CON THREE.JS
+      // =====================================================================
+      const contenedor = document.getElementById("contenedor-canvas");
+      const escena = new THREE.Scene();
+      escena.background = new THREE.Color(0x060913);
+      escena.fog = new THREE.FogExp2(0x060913, 0.02);
+
+      const camara = new THREE.PerspectiveCamera(
+        46,
+        contenedor.clientWidth / contenedor.clientHeight,
+        0.1,
+        140
+      );
+
+      const POS_CAMARA_GENERAL = new THREE.Vector3(0, 7.8, 16.5);
+      const OBJETIVO_GENERAL = new THREE.Vector3(0, 1.5, 0);
+      camara.position.copy(POS_CAMARA_GENERAL);
+
+      let renderizador = null;
+      try {
+        renderizador = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderizador.setSize(contenedor.clientWidth, contenedor.clientHeight);
+        renderizador.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderizador.toneMapping = THREE.ACESFilmicToneMapping;
+        renderizador.toneMappingExposure = 1.2;
+        contenedor.appendChild(renderizador.domElement);
+      } catch (err) {
+        contenedor.innerHTML = '<div class="flex items-center justify-center h-full text-slate-300 p-6 text-center">Tu navegador no admite aceleración 3D WebGL. Puedes escuchar y gestionar todos los programas desde los paneles laterales e inferiores.</div>';
+      }
+
+      const controles = renderizador ? new OrbitControls(camara, renderizador.domElement) : null;
+      if (controles) {
+        controles.enableDamping = true;
+        controles.dampingFactor = 0.06;
+        controles.minDistance = 5.5;
+        controles.maxDistance = 28;
+        controles.maxPolarAngle = Math.PI * 0.47;
+        controles.minPolarAngle = 0.2;
+        controles.target.copy(OBJETIVO_GENERAL);
+        controles.addEventListener("start", () => {
+          transicionCamaraActiva = false;
+        });
+      }
+
+      let camaraDeseada = POS_CAMARA_GENERAL.clone();
+      let objetivoDeseado = OBJETIVO_GENERAL.clone();
+      let transicionCamaraActiva = false;
+
+      // Iluminación del estudio (Naranja iVoox #ff6600, Ámbar dorado y Cian tecnológico)
+      escena.add(new THREE.AmbientLight(0x162238, 1.75));
+      escena.add(new THREE.HemisphereLight(0x06b6d4, 0x060913, 0.85));
+
+      const luzNaranjaIvoox = new THREE.PointLight(0xff6600, 20, 26, 1.45);
+      luzNaranjaIvoox.position.set(4.8, 4.4, 3.8);
+      escena.add(luzNaranjaIvoox);
+
+      const luzCianTech = new THREE.PointLight(0x06b6d4, 18, 26, 1.45);
+      luzCianTech.position.set(-5.2, 4.8, 4.8);
+      escena.add(luzCianTech);
+
+      const luzBalizaEnElAire = new THREE.PointLight(0xff6600, 15, 16, 1.5);
+      luzBalizaEnElAire.position.set(0, 5.2, 0.6);
+      escena.add(luzBalizaEnElAire);
+
+      const luzDireccional = new THREE.DirectionalLight(0xfef3c7, 0.85);
+      luzDireccional.position.set(8, 12, 10);
+      escena.add(luzDireccional);
+
+      // Suelo acústico y pista orbital
+      const grupoSuelo = new THREE.Group();
+      escena.add(grupoSuelo);
+
+      const mallaSuelo = new THREE.Mesh(
+        new THREE.CircleGeometry(28, 72),
+        new THREE.MeshStandardMaterial({
+          color: 0x080e1c,
+          roughness: 0.34,
+          metalness: 0.78
+        })
+      );
+      mallaSuelo.rotation.x = -Math.PI / 2;
+      mallaSuelo.position.y = -0.02;
+      grupoSuelo.add(mallaSuelo);
+
+      const rejillaPolar = new THREE.PolarGridHelper(22, 16, 10, 64, 0x1a2c4b, 0x0f1d36);
+      rejillaPolar.position.y = 0.01;
+      grupoSuelo.add(rejillaPolar);
+
+      const RADIO_ORBITA = 7.2;
+      const anilloOrbita = new THREE.Mesh(
+        new THREE.RingGeometry(RADIO_ORBITA - 0.05, RADIO_ORBITA + 0.05, 96),
+        new THREE.MeshBasicMaterial({
+          color: 0xff6600,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.42
+        })
+      );
+      anilloOrbita.rotation.x = -Math.PI / 2;
+      anilloOrbita.position.y = 0.02;
+      grupoSuelo.add(anilloOrbita);
+
+      // =====================================================================
+      // NÚCLEO CENTRAL: MICRÓFONO 3D, BALIZA "EN EL AIRE" Y 48 BARRAS
+      // =====================================================================
+      const grupoNucleo = new THREE.Group();
+      escena.add(grupoNucleo);
+
+      const basePeana = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.05, 2.4, 0.28, 48),
+        new THREE.MeshStandardMaterial({ color: 0x0b1222, metalness: 0.88, roughness: 0.24 })
+      );
+      basePeana.position.y = 0.14;
+      grupoNucleo.add(basePeana);
+
+      const aroBaseNaranja = new THREE.Mesh(
+        new THREE.TorusGeometry(2.07, 0.046, 16, 64),
+        new THREE.MeshStandardMaterial({
+          color: 0xff6600,
+          emissive: 0xff6600,
+          emissiveIntensity: 1.8
+        })
+      );
+      aroBaseNaranja.rotation.x = Math.PI / 2;
+      aroBaseNaranja.position.y = 0.29;
+      grupoNucleo.add(aroBaseNaranja);
+
+      const peanaSuperior = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 1.65, 0.32, 48),
+        new THREE.MeshStandardMaterial({ color: 0x152036, metalness: 0.85, roughness: 0.28 })
+      );
+      peanaSuperior.position.y = 0.44;
+      grupoNucleo.add(peanaSuperior);
+
+      const mastilMicro = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.15, 1.55, 24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.92, roughness: 0.18 })
+      );
+      mastilMicro.position.y = 1.35;
+      grupoNucleo.add(mastilMicro);
+
+      // Soporte antivibración (araña)
+      const grupoSoporte = new THREE.Group();
+      grupoSoporte.position.y = 2.65;
+      grupoNucleo.add(grupoSoporte);
+
+      const horquilla = new THREE.Mesh(
+        new THREE.TorusGeometry(0.84, 0.05, 16, 48, Math.PI),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.88, roughness: 0.22 })
+      );
+      horquilla.rotation.z = Math.PI;
+      horquilla.position.y = 0.18;
+      grupoSoporte.add(horquilla);
+
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const tensor = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.014, 0.014, 0.56, 8),
+          new THREE.MeshStandardMaterial({
+            color: 0x06b6d4,
+            emissive: 0x06b6d4,
+            emissiveIntensity: 0.95
+          })
+        );
+        tensor.position.set(Math.cos(ang) * 0.56, 0.11, Math.sin(ang) * 0.56);
+        tensor.rotation.z = Math.cos(ang) * 0.28;
+        tensor.rotation.x = -Math.sin(ang) * 0.28;
+        grupoSoporte.add(tensor);
+      }
+
+      // Cuerpo y cápsula del micrófono
+      const grupoMicrofono = new THREE.Group();
+      grupoMicrofono.position.y = 2.92;
+      grupoNucleo.add(grupoMicrofono);
+
+      const cuerpoMicro = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.41, 0.36, 1.02, 32),
+        new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.9, roughness: 0.22 })
+      );
+      cuerpoMicro.position.y = -0.24;
+      grupoMicrofono.add(cuerpoMicro);
+
+      const anilloDoradoMicro = new THREE.Mesh(
+        new THREE.TorusGeometry(0.42, 0.036, 16, 48),
+        new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          emissive: 0xff6600,
+          emissiveIntensity: 1.05,
+          metalness: 0.85,
+          roughness: 0.2
+        })
+      );
+      anilloDoradoMicro.rotation.x = Math.PI / 2;
+      anilloDoradoMicro.position.y = 0.27;
+      grupoMicrofono.add(anilloDoradoMicro);
+
+      const rejillaMetalica = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.41, 0.62, 14, 28),
+        new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          metalness: 0.95,
+          roughness: 0.18,
+          wireframe: true
+        })
+      );
+      rejillaMetalica.position.y = 0.65;
+      grupoMicrofono.add(rejillaMetalica);
+
+      const diafragmaLuminoso = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.27, 0.45, 12, 20),
+        new THREE.MeshStandardMaterial({
+          color: 0xff6600,
+          emissive: 0xff6600,
+          emissiveIntensity: 1.45,
+          transparent: true,
+          opacity: 0.9
+        })
+      );
+      diafragmaLuminoso.position.y = 0.65;
+      grupoMicrofono.add(diafragmaLuminoso);
+
+      // Baliza luminosa superior "EN EL AIRE"
+      function crearTexturaEnElAire() {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 192;
+        const ctx = canvas.getContext("2d");
+
+        const grad = ctx.createLinearGradient(0, 0, 640, 192);
+        grad.addColorStop(0, "#240d05");
+        grad.addColorStop(0.5, "#381406");
+        grad.addColorStop(1, "#240d05");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(12, 12, 616, 168, 26);
+        ctx.fill();
+
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "#ff6600";
+        ctx.beginPath();
+        ctx.roundRect(12, 12, 616, 168, 26);
+        ctx.stroke();
+
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.roundRect(24, 24, 592, 144, 18);
+        ctx.stroke();
+
+        ctx.fillStyle = "#ff6600";
+        ctx.beginPath();
+        ctx.arc(84, 96, 18, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#fffbeb";
+        ctx.beginPath();
+        ctx.arc(84, 96, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.shadowColor = "#ff6600";
+        ctx.shadowBlur = 24;
+        ctx.fillStyle = "#fffbeb";
+        ctx.font = 'bold 64px "Space Grotesk", sans-serif';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("EN EL AIRE", 348, 98);
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      const grupoBaliza = new THREE.Group();
+      grupoBaliza.position.set(0, 4.95, 0);
+      grupoNucleo.add(grupoBaliza);
+
+      const texturaBaliza = crearTexturaEnElAire();
+      const matLateralBaliza = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.85,
+        roughness: 0.25
+      });
+      const matFrontalBaliza = new THREE.MeshStandardMaterial({
+        map: texturaBaliza,
+        emissiveMap: texturaBaliza,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 1.5,
+        roughness: 0.2
+      });
+
+      const mallaBaliza = new THREE.Mesh(
+        new THREE.BoxGeometry(2.75, 0.82, 0.24),
+        [
+          matLateralBaliza,
+          matLateralBaliza,
+          matLateralBaliza,
+          matLateralBaliza,
+          matFrontalBaliza,
+          matFrontalBaliza
+        ]
+      );
+      grupoBaliza.add(mallaBaliza);
+
+      // Anillos orbitales giratorios
+      const anillosOnda = [];
+      const configAnillos = [
+        { radio: 1.55, tubo: 0.025, color: 0xff6600, rotX: 0.45, rotZ: 0.2, velY: 0.58 },
+        { radio: 2.05, tubo: 0.022, color: 0xf59e0b, rotX: -0.38, rotZ: 0.35, velY: -0.44 },
+        { radio: 2.55, tubo: 0.019, color: 0x06b6d4, rotX: 0.22, rotZ: -0.42, velY: 0.34 }
+      ];
+
+      configAnillos.forEach((cfg) => {
+        const anillo = new THREE.Mesh(
+          new THREE.TorusGeometry(cfg.radio, cfg.tubo, 16, 80),
+          new THREE.MeshStandardMaterial({
+            color: cfg.color,
+            emissive: cfg.color,
+            emissiveIntensity: 1.4,
+            transparent: true,
+            opacity: 0.82
+          })
+        );
+        anillo.position.y = 3.15;
+        anillo.rotation.set(cfg.rotX, 0, cfg.rotZ);
+        anillo.userData = { velY: cfg.velY };
+        grupoNucleo.add(anillo);
+        anillosOnda.push(anillo);
+      });
+
+      // Analizador de espectro circular de 48 barras animadas
+      const NUM_BARRAS_ESPECTRO = 48;
+      const barrasEspectro = [];
+      const grupoEspectro = new THREE.Group();
+      grupoEspectro.position.y = 0.32;
+      grupoNucleo.add(grupoEspectro);
+
+      const geoBarraBase = new THREE.BoxGeometry(0.11, 1, 0.16);
+      geoBarraBase.translate(0, 0.5, 0);
+
+      for (let i = 0; i < NUM_BARRAS_ESPECTRO; i++) {
+        const angulo = (i / NUM_BARRAS_ESPECTRO) * Math.PI * 2;
+        const radio = 2.65;
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x06b6d4,
+          emissive: 0x06b6d4,
+          emissiveIntensity: 1.2,
+          roughness: 0.25,
+          metalness: 0.5
+        });
+        const barra = new THREE.Mesh(geoBarraBase, mat);
+        barra.position.set(Math.cos(angulo) * radio, 0, Math.sin(angulo) * radio);
+        barra.rotation.y = -angulo;
+        barra.scale.y = 0.25;
+        grupoEspectro.add(barra);
+        barrasEspectro.push(barra);
+      }
+
+      // Partículas ambientales de ondas sonoras
+      const NUM_PARTICULAS = 320;
+      const geoParticulas = new THREE.BufferGeometry();
+      const posParticulas = new Float32Array(NUM_PARTICULAS * 3);
+      const colParticulas = new Float32Array(NUM_PARTICULAS * 3);
+      const metaParticulas = [];
+
+      const cNaranja = new THREE.Color(0xff6600);
+      const cAmbar = new THREE.Color(0xf59e0b);
+      const cCian = new THREE.Color(0x06b6d4);
+
+      for (let i = 0; i < NUM_PARTICULAS; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 2.2 + Math.random() * 14.5;
+        const y = 0.3 + Math.random() * 7.5;
+
+        posParticulas[i * 3] = Math.cos(ang) * dist;
+        posParticulas[i * 3 + 1] = y;
+        posParticulas[i * 3 + 2] = Math.sin(ang) * dist;
+
+        const colorElegido = i % 3 === 0 ? cNaranja : i % 3 === 1 ? cAmbar : cCian;
+        colParticulas[i * 3] = colorElegido.r;
+        colParticulas[i * 3 + 1] = colorElegido.g;
+        colParticulas[i * 3 + 2] = colorElegido.b;
+
+        metaParticulas.push({
+          ang,
+          dist,
+          baseY: y,
+          vel: 0.12 + Math.random() * 0.25,
+          fase: Math.random() * Math.PI * 2
+        });
+      }
+
+      geoParticulas.setAttribute("position", new THREE.BufferAttribute(posParticulas, 3));
+      geoParticulas.setAttribute("color", new THREE.BufferAttribute(colParticulas, 3));
+
+      const nubeParticulas = new THREE.Points(
+        geoParticulas,
+        new THREE.PointsMaterial({
+          size: 0.13,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.78,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      escena.add(nubeParticulas);
+
+      // =====================================================================
+      // 4. NODOS ORBITALES 3D INTERACTIVOS CON CANVASTEXTURE
+      // =====================================================================
+      const grupoEstaciones = new THREE.Group();
+      escena.add(grupoEstaciones);
+      let modulosEstacion = [];
+
+      function crearTexturaPlacaEstacion(programa, indice, estaSeleccionado) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 400;
+        const ctx = canvas.getContext("2d");
+
+        const acento = programa.color || "#ff6600";
+
+        const grad = ctx.createLinearGradient(0, 0, 640, 400);
+        grad.addColorStop(0, estaSeleccionado ? "#271710" : "#0b1426");
+        grad.addColorStop(1, "#060913");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 620, 380, 28);
+        ctx.fill();
+
+        ctx.lineWidth = estaSeleccionado ? 9 : 4;
+        ctx.strokeStyle = estaSeleccionado ? "#ff6600" : acento;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 620, 380, 28);
+        ctx.stroke();
+
+        // Insignia de número
+        ctx.fillStyle = acento;
+        ctx.beginPath();
+        ctx.roundRect(36, 34, 134, 42, 12);
+        ctx.fill();
+
+        ctx.fillStyle = "#060913";
+        ctx.font = 'bold 22px "Space Grotesk", sans-serif';
+        ctx.textAlign = "center";
+        ctx.fillText(`PROG. ${String(indice + 1).padStart(2, "0")}`, 103, 62);
+
+        // Categoría
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#fde68a";
+        ctx.font = 'bold 21px "Plus Jakarta Sans", sans-serif';
+        const catCorta = programa.categoria.length > 26
+          ? programa.categoria.slice(0, 24) + "…"
+          : programa.categoria;
+        ctx.fillText(catCorta.toUpperCase(), 188, 62);
+
+        // Separador
+        ctx.strokeStyle = "rgba(255, 102, 0, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(36, 98);
+        ctx.lineTo(604, 98);
+        ctx.stroke();
+
+        // Título del programa en hasta 3 líneas
+        ctx.fillStyle = "#ffffff";
+        ctx.font = 'bold 36px "Space Grotesk", sans-serif';
+        const palabras = programa.titulo.split(" ");
+        const lineas = [];
+        let lineaActual = "";
+
+        palabras.forEach((palabra) => {
+          const prueba = lineaActual ? `${lineaActual} ${palabra}` : palabra;
+          if (ctx.measureText(prueba).width > 560 && lineaActual) {
+            lineas.push(lineaActual);
+            lineaActual = palabra;
+          } else {
+            lineaActual = prueba;
+          }
+        });
+        if (lineaActual) lineas.push(lineaActual);
+
+        lineas.slice(0, 3).forEach((linea, idx) => {
+          const mostrar = idx === 2 && lineas.length > 3 ? `${linea.slice(0, -1)}…` : linea;
+          ctx.fillText(mostrar, 38, 156 + idx * 46);
+        });
+
+        // Pie de placa
+        ctx.fillStyle = "rgba(255, 102, 0, 0.18)";
+        ctx.beginPath();
+        ctx.roundRect(36, 314, 568, 48, 14);
+        ctx.fill();
+
+        ctx.fillStyle = "#fdba74";
+        ctx.font = 'bold 20px "Plus Jakarta Sans", sans-serif';
+        const etiquetaPie = programa.ivooxId
+          ? `● IVOOX #${programa.ivooxId} · DURACIÓN ${programa.duracion || "15:00"}`
+          : `● AUDIO DE ESTUDIO · DURACIÓN ${programa.duracion || "15:00"}`;
+        ctx.fillText(etiquetaPie, 54, 345);
+
+        const textura = new THREE.CanvasTexture(canvas);
+        textura.colorSpace = THREE.SRGBColorSpace;
+        textura.anisotropy = 4;
+        textura.needsUpdate = true;
+        return textura;
+      }
+
+      function reconstruirNodos3D() {
+        while (grupoEstaciones.children.length > 0) {
+          grupoEstaciones.remove(grupoEstaciones.children[0]);
+        }
+        modulosEstacion = [];
+
+        const total = programas.length;
+        if (total === 0) return;
+
+        const arco = total <= 4 ? Math.PI * 1.06 : total <= 6 ? Math.PI * 1.45 : Math.PI * 1.88;
+        const anguloInicial = Math.PI * 0.5 - arco / 2;
+
+        programas.forEach((prog, indice) => {
+          const angulo = total === 1
+            ? Math.PI * 0.5
+            : anguloInicial + (indice / (total - 1)) * arco;
+
+          const x = Math.cos(angulo) * RADIO_ORBITA;
+          const z = Math.sin(angulo) * RADIO_ORBITA;
+
+          const hexColor = prog.color || PALETA_NODOS[indice % PALETA_NODOS.length];
+          const colorNodo = new THREE.Color(hexColor);
+          const esSeleccionado = indice === indiceSeleccionado && estacionActiva;
+
+          const grupoModulo = new THREE.Group();
+          grupoModulo.position.set(x, 0, z);
+          grupoModulo.lookAt(x * 1.6, 0, z * 1.6);
+
+          const haloSuelo = new THREE.Mesh(
+            new THREE.RingGeometry(1.16, 1.38, 48),
+            new THREE.MeshBasicMaterial({
+              color: esSeleccionado ? 0xff6600 : colorNodo,
+              side: THREE.DoubleSide,
+              transparent: true,
+              opacity: esSeleccionado ? 0.95 : 0.45
+            })
+          );
+          haloSuelo.rotation.x = -Math.PI / 2;
+          haloSuelo.position.y = 0.03;
+          grupoModulo.add(haloSuelo);
+
+          const pedestal = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.94, 1.12, 0.84, 8),
+            new THREE.MeshStandardMaterial({
+              color: 0x0c1528,
+              metalness: 0.82,
+              roughness: 0.26
+            })
+          );
+          pedestal.position.y = 0.42;
+          grupoModulo.add(pedestal);
+
+          const aroLed = new THREE.Mesh(
+            new THREE.TorusGeometry(0.97, 0.034, 12, 32),
+            new THREE.MeshStandardMaterial({
+              color: colorNodo,
+              emissive: colorNodo,
+              emissiveIntensity: esSeleccionado ? 2.1 : 1.1
+            })
+          );
+          aroLed.rotation.x = Math.PI / 2;
+          aroLed.position.y = 0.83;
+          grupoModulo.add(aroLed);
+
+          const grupoDisco = new THREE.Group();
+          grupoDisco.position.set(0, 0.91, -0.18);
+          grupoDisco.rotation.x = 0.18;
+          grupoModulo.add(grupoDisco);
+
+          const discoVinilo = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.66, 0.66, 0.04, 40),
+            new THREE.MeshStandardMaterial({
+              color: 0x050811,
+              metalness: 0.72,
+              roughness: 0.22
+            })
+          );
+          grupoDisco.add(discoVinilo);
+
+          const galletaDisco = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.24, 0.046, 28),
+            new THREE.MeshStandardMaterial({
+              color: colorNodo,
+              emissive: colorNodo,
+              emissiveIntensity: 0.8
+            })
+          );
+          grupoDisco.add(galletaDisco);
+
+          const texturaPlaca = crearTexturaPlacaEstacion(prog, indice, esSeleccionado);
+          const mallaPlaca = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.36, 1.48),
+            new THREE.MeshStandardMaterial({
+              map: texturaPlaca,
+              emissiveMap: texturaPlaca,
+              emissive: new THREE.Color(0xffffff),
+              emissiveIntensity: esSeleccionado ? 1.0 : 0.76,
+              roughness: 0.28,
+              metalness: 0.2
+            })
+          );
+          mallaPlaca.position.set(0, 1.9, 0.22);
+          mallaPlaca.rotation.x = -0.15;
+          grupoModulo.add(mallaPlaca);
+
+          const marcoTrasero = new THREE.Mesh(
+            new THREE.BoxGeometry(2.44, 1.56, 0.08),
+            new THREE.MeshStandardMaterial({ color: 0x16243d, metalness: 0.85, roughness: 0.28 })
+          );
+          marcoTrasero.position.set(0, 1.9, 0.175);
+          marcoTrasero.rotation.x = -0.15;
+          grupoModulo.add(marcoTrasero);
+
+          const soportePantalla = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.08, 1.05, 16),
+            new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.25 })
+          );
+          soportePantalla.position.set(0, 1.25, 0.08);
+          grupoModulo.add(soportePantalla);
+
+          const objetivosClic = [pedestal, mallaPlaca, marcoTrasero, discoVinilo];
+          objetivosClic.forEach((m) => {
+            m.userData.indiceEstacion = indice;
+          });
+
+          modulosEstacion.push({
+            indice,
+            grupo: grupoModulo,
+            haloSuelo,
+            grupoDisco,
+            objetivosClic
+          });
+
+          grupoEstaciones.add(grupoModulo);
+        });
+      }
+
+      // =====================================================================
+      // 5. DETECCIÓN DE CLIC / HOVER EN NODOS 3D Y ENFOQUE SUAVE DE CÁMARA
+      // =====================================================================
+      const raycaster = new THREE.Raycaster();
+      const puntero = new THREE.Vector2(-99, -99);
+      let indiceHover = -1;
+      let posInicioPuntero = { x: 0, y: 0 };
+
+      function actualizarCoordsPuntero(evento) {
+        const rect = renderizador.domElement.getBoundingClientRect();
+        puntero.x = ((evento.clientX - rect.left) / rect.width) * 2 - 1;
+        puntero.y = -((evento.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+
+      function comprobarInterseccionEstacion() {
+        if (!renderizador || modulosEstacion.length === 0) return -1;
+        raycaster.setFromCamera(puntero, camara);
+        const todosObjetivos = modulosEstacion.flatMap((m) => m.objetivosClic);
+        const impactos = raycaster.intersectObjects(todosObjetivos, false);
+        if (impactos.length > 0 && typeof impactos[0].object.userData.indiceEstacion === "number") {
+          return impactos[0].object.userData.indiceEstacion;
+        }
+        return -1;
+      }
+
+      if (renderizador) {
+        renderizador.domElement.addEventListener("pointermove", (e) => {
+          actualizarCoordsPuntero(e);
+          const idx = comprobarInterseccionEstacion();
+          indiceHover = idx;
+          renderizador.domElement.style.cursor = idx !== -1 ? "pointer" : "grab";
+        });
+
+        renderizador.domElement.addEventListener("pointerdown", (e) => {
+          posInicioPuntero = { x: e.clientX, y: e.clientY };
+          actualizarCoordsPuntero(e);
+        });
+
+        renderizador.domElement.addEventListener("pointerup", (e) => {
+          const dist = Math.hypot(e.clientX - posInicioPuntero.x, e.clientY - posInicioPuntero.y);
+          if (dist < 7) {
+            actualizarCoordsPuntero(e);
+            const idxClic = comprobarInterseccionEstacion();
+            if (idxClic !== -1) {
+              seleccionarPrograma(idxClic, true);
+            }
+          }
+        });
+      }
+
+      function enfocarCamaraEnEstacion(indice) {
+        const mod = modulosEstacion[indice];
+        if (!mod) return;
+
+        const posEstacion = mod.grupo.position.clone();
+        const dirRadial = posEstacion.clone().setY(0).normalize();
+        const desplazamiento = dirRadial.clone().multiplyScalar(5.4);
+
+        camaraDeseada.set(
+          posEstacion.x + desplazamiento.x,
+          3.6,
+          posEstacion.z + desplazamiento.z
+        );
+        objetivoDeseado.set(
+          posEstacion.x * 0.72,
+          1.65,
+          posEstacion.z * 0.72
+        );
+        transicionCamaraActiva = true;
+      }
+
+      function volverAVistaGeneral() {
+        estacionActiva = false;
+        reconstruirNodos3D();
+        camaraDeseada.copy(POS_CAMARA_GENERAL);
+        objetivoDeseado.copy(OBJETIVO_GENERAL);
+        transicionCamaraActiva = true;
+      }
+
+      // =====================================================================
+      // 6. PANEL DE DETALLE, REPRODUCTOR IVOOX Y VISUALIZADOR SIMULADO
+      // =====================================================================
+      function seleccionarPrograma(indice, enfocarCamara = true) {
+        if (programas.length === 0) {
+          renderizarPanelDetalle();
+          renderizarBarraInferior();
+          return;
+        }
+        if (indice < 0 || indice >= programas.length) indice = 0;
+
+        indiceSeleccionado = indice;
+        estacionActiva = true;
+        simuladorReproduciendo = false;
+
+        reconstruirNodos3D();
+
+        if (enfocarCamara) {
+          enfocarCamaraEnEstacion(indice);
+        }
+
+        const cajon = document.getElementById("panel-programa-detalle");
+        cajon.classList.remove("translate-x-[120%]", "opacity-0", "pointer-events-none");
+        document.getElementById("btn-mostrar-panel").classList.add("hidden");
+
+        renderizarPanelDetalle();
+        renderizarBarraInferior();
+      }
+
+      function renderizarPanelDetalle() {
+        const contReproductor = document.getElementById("contenedor-reproductor");
+        const btnEliminarActual = document.getElementById("btn-eliminar-actual");
+        const enlaceIvoox = document.getElementById("detalle-enlace-ivoox");
+
+        if (programas.length === 0) {
+          document.getElementById("detalle-numero").textContent = "SIN PROGRAMAS";
+          document.getElementById("detalle-categoria").textContent = "Parrilla vacía";
+          document.getElementById("detalle-duracion").textContent = "--:--";
+          document.getElementById("detalle-titulo").textContent = "No hay programas en la parrilla actual";
+          document.getElementById("detalle-descripcion").textContent = "Pulsa «Añadir / Publicar» en la barra superior para agregar nuevos programas o restaurar la parrilla por defecto.";
+          contReproductor.innerHTML = "";
+          btnEliminarActual.classList.add("hidden");
+          enlaceIvoox.classList.add("hidden");
+          return;
+        }
+
+        btnEliminarActual.classList.remove("hidden");
+        const prog = programas[indiceSeleccionado] || programas[0];
+
+        document.getElementById("detalle-numero").textContent = `PROG. ${String(indiceSeleccionado + 1).padStart(2, "0")}`;
+        document.getElementById("detalle-categoria").textContent = prog.categoria;
+        document.getElementById("detalle-duracion").textContent = prog.duracion || "15:00";
+        document.getElementById("detalle-titulo").textContent = prog.titulo;
+        document.getElementById("detalle-descripcion").textContent = prog.descripcion;
+
+        const idEpisodio = (prog.ivooxId || "").trim();
+        const urlDirecta = prog.ivooxUrl && prog.ivooxUrl.trim()
+          ? prog.ivooxUrl.trim()
+          : (idEpisodio ? `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${idEpisodio}_1.html` : URL_IVOOX_BASE);
+
+        enlaceIvoox.href = urlDirecta;
+        enlaceIvoox.classList.remove("hidden");
+
+        if (idEpisodio) {
+          // Modo 1: Iframe oficial de iVoox con acento naranja (#ff6600)
+          const urlIframe = `https://www.ivoox.com/player_ej_${encodeURIComponent(idEpisodio)}_6_1.html?c1=ff6600`;
+          contReproductor.innerHTML = `
+            <div class="rounded-xl overflow-hidden border border-[#ff6600]/35 bg-slate-950/95 shadow-inner">
+              <iframe
+                src="${urlIframe}"
+                title="Reproductor de iVoox: ${escaparHtml(prog.titulo)}"
+                width="100%"
+                height="200"
+                frameborder="0"
+                allowfullscreen=""
+                scrolling="no"
+                loading="lazy"
+                class="block w-full"
+              ></iframe>
+            </div>
+            <div class="mt-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 flex items-center justify-between gap-2 text-[11px]">
+              <span class="text-slate-400">Episodio iVoox ID ${escaparHtml(idEpisodio)}</span>
+              <a
+                href="${escaparHtml(urlDirecta)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="font-semibold text-[#ff8533] hover:text-amber-300 underline transition flex-shrink-0"
+              >
+                Escuchar en iVoox →
+              </a>
+            </div>
+          `;
+        } else {
+          // Modo 2: Visualizador animado simulado cuando el programa no tiene ID de iVoox
+          let barrasHtml = "";
+          for (let i = 0; i < 24; i++) {
+            const alturaInicial = 22 + ((i * 19) % 65);
+            barrasHtml += `<span class="simulador-onda-barra flex-1 rounded-full bg-gradient-to-t from-cyan-400 via-amber-400 to-[#ff6600]" style="height:${alturaInicial}%"></span>`;
+          }
+
+          contReproductor.innerHTML = `
+            <div class="rounded-xl p-4 border border-cyan-400/30 bg-gradient-to-br from-slate-950 via-slate-900 to-[#1a0f0a] shadow-inner space-y-3">
+              <div class="flex items-center justify-between text-xs">
+                <span class="inline-flex items-center gap-1.5 font-bold text-cyan-300">
+                  <span class="w-2 h-2 rounded-full bg-[#ff6600] punto-directo"></span>
+                  Señal de estudio simulada (sin ID de iVoox)
+                </span>
+                <span class="text-amber-200 font-mono text-[11px]">${escaparHtml(prog.duracion || "15:00")}</span>
+              </div>
+
+              <!-- Ondas animadas -->
+              <div id="ondas-visualizador-simulado" class="h-20 flex items-end gap-1 px-2 py-2 rounded-lg bg-slate-950/80 border border-white/5">
+                ${barrasHtml}
+              </div>
+
+              <!-- Controles de simulación -->
+              <div class="flex items-center gap-3">
+                <button
+                  id="btn-alternar-simulador"
+                  type="button"
+                  class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition flex items-center gap-1.5 flex-shrink-0"
+                >
+                  <span>${simuladorReproduciendo ? "Pausar onda" : "Reproducir onda"}</span>
+                </button>
+                <div class="flex-1 h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div id="barra-progreso-simulado" class="h-full bg-gradient-to-r from-cyan-400 to-[#ff6600] transition-all duration-200" style="width:${progresoSimulado}%"></div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          const btnSim = document.getElementById("btn-alternar-simulador");
+          if (btnSim) {
+            btnSim.addEventListener("click", () => {
+              simuladorReproduciendo = !simuladorReproduciendo;
+              renderizarPanelDetalle();
+              mostrarAviso(simuladorReproduciendo ? "Simulación de audio activa en el espectro 3D" : "Simulación en pausa");
+            });
+          }
+        }
+      }
+
+      function renderizarBarraInferior() {
+        const listaEl = document.getElementById("lista-inferior-programas");
+        const contadorEl = document.getElementById("etiqueta-contador-programas");
+        const versionEl = document.getElementById("etiqueta-version-parrilla");
+
+        versionEl.textContent = `Versión: ${VERSION_PARRILLA}`;
+        contadorEl.textContent = `${programas.length} ${programas.length === 1 ? "programa" : "programas"}`;
+
+        listaEl.innerHTML = "";
+        if (programas.length === 0) {
+          listaEl.innerHTML = '<div class="text-xs text-slate-400 py-2 px-2">No hay programas activos. Pulsa «Añadir / Publicar» para crear uno nuevo.</div>';
+          return;
+        }
+
+        programas.forEach((prog, idx) => {
+          const esSel = idx === indiceSeleccionado && estacionActiva;
+          const colorPunto = prog.color || PALETA_NODOS[idx % PALETA_NODOS.length];
+
+          const tarjeta = document.createElement("div");
+          tarjeta.className = `flex-shrink-0 rounded-xl border transition min-w-[235px] max-w-[270px] flex items-stretch justify-between overflow-hidden ${
+            esSel
+              ? "bg-[#ff6600]/20 border-[#ff6600] text-white shadow-lg shadow-[#ff6600]/15"
+              : "bg-slate-900/80 hover:bg-slate-800/90 border-white/10 text-slate-300"
+          }`;
+
+          tarjeta.innerHTML = `
+            <button type="button" data-accion="seleccionar" class="flex-1 text-left px-3 py-2.5 min-w-0">
+              <div class="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider mb-1">
+                <span class="inline-flex items-center gap-1.5 ${esSel ? "text-amber-200" : "text-slate-400"}">
+                  <span class="w-2 h-2 rounded-full" style="background:${escaparHtml(colorPunto)}"></span>
+                  PROG. ${String(idx + 1).padStart(2, "0")}
+                </span>
+                <span class="${prog.ivooxId ? "text-[#ff8533]" : "text-cyan-400"}">
+                  ${prog.ivooxId ? "● iVoox" : "● Estudio"}
+                </span>
+              </div>
+              <div class="text-xs font-bold truncate ${esSel ? "text-white" : "text-slate-200"}">
+                ${escaparHtml(prog.titulo)}
+              </div>
+              <div class="text-[11px] text-slate-400 truncate mt-0.5">
+                ${escaparHtml(prog.categoria)} · ${escaparHtml(prog.duracion || "15:00")}
+              </div>
+            </button>
+            <button
+              type="button"
+              data-accion="eliminar"
+              title="Eliminar este programa"
+              aria-label="Eliminar ${escaparHtml(prog.titulo)}"
+              class="px-2.5 flex items-center justify-center border-l border-white/10 text-slate-400 hover:text-rose-300 hover:bg-rose-500/20 transition"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+              </svg>
+            </button>
+          `;
+
+          tarjeta.querySelector('[data-accion="seleccionar"]').addEventListener("click", () => {
+            seleccionarPrograma(idx, true);
+          });
+
+          tarjeta.querySelector('[data-accion="eliminar"]').addEventListener("click", (e) => {
+            e.stopPropagation();
+            solicitarAccionProtegida({ tipo: "eliminar", indice: idx });
+          });
+
+          listaEl.appendChild(tarjeta);
+        });
+      }
+
+      // =====================================================================
+      // 7. SISTEMA DE PROTECCIÓN CON CONTRASEÑA ("Radio1995")
+      // =====================================================================
+      const modalSeguridad = document.getElementById("modal-seguridad");
+      const tarjetaModalSeguridad = document.getElementById("tarjeta-modal-seguridad");
+      const formularioSeguridad = document.getElementById("formulario-seguridad");
+      const campoContrasena = document.getElementById("campo-contrasena");
+      const mensajeErrorContrasena = document.getElementById("mensaje-error-contrasena");
+
+      function actualizarInterfazEstadoEdicion() {
+        const insignia = document.getElementById("insignia-estado-edicion");
+        const candadoCerrado = document.getElementById("icono-candado-cerrado");
+        const candadoAbierto = document.getElementById("icono-candado-abierto");
+        const textoEstado = document.getElementById("texto-estado-edicion");
+        const btnBloquear = document.getElementById("btn-bloquear-manual");
+
+        if (edicionDesbloqueada) {
+          insignia.className = "inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/45";
+          candadoCerrado.classList.add("hidden");
+          candadoAbierto.classList.remove("hidden");
+          textoEstado.textContent = "Edición desbloqueada";
+          btnBloquear.classList.remove("hidden");
+        } else {
+          insignia.className = "inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/35";
+          candadoAbierto.classList.add("hidden");
+          candadoCerrado.classList.remove("hidden");
+          textoEstado.textContent = "Edición bloqueada";
+          btnBloquear.classList.add("hidden");
+        }
+      }
+
+      /**
+       * Solicita una acción protegida (añadir, eliminar, restaurar).
+       * Si la edición está bloqueada, abre el modal exigiendo "Radio1995"
+       * y ejecuta la acción automáticamente en cuanto se verifica.
+       */
+      function solicitarAccionProtegida(accion) {
+        if (edicionDesbloqueada) {
+          ejecutarAccionProtegida(accion);
+          return;
+        }
+
+        accionPendiente = accion;
+        const subtitulo = document.getElementById("subtitulo-accion-pendiente");
+        if (accion.tipo === "eliminar") {
+          const prog = programas[accion.indice];
+          subtitulo.textContent = prog
+            ? `Eliminar programa: "${prog.titulo}"`
+            : "Eliminar programa de la parrilla";
+        } else if (accion.tipo === "restaurar") {
+          subtitulo.textContent = "Restaurar parrilla por defecto";
+        } else {
+          subtitulo.textContent = "Desbloquear gestión y añadir programas";
+        }
+
+        abrirModalSeguridad();
+      }
+
+      function ejecutarAccionProtegida(accion) {
+        if (!accion) return;
+
+        if (accion.tipo === "abrir_gestion") {
+          abrirModalGestion();
+        } else if (accion.tipo === "eliminar") {
+          eliminarProgramaPorIndice(accion.indice);
+        } else if (accion.tipo === "restaurar") {
+          restaurarParrillaPorDefecto();
+        }
+      }
+
+      function abrirModalSeguridad() {
+        campoContrasena.value = "";
+        campoContrasena.type = "password";
+        document.getElementById("icono-ojo-mostrar").classList.remove("hidden");
+        document.getElementById("icono-ojo-ocultar").classList.add("hidden");
+        mensajeErrorContrasena.classList.add("hidden");
+        modalSeguridad.classList.remove("hidden");
+        modalSeguridad.classList.add("flex");
+        setTimeout(() => campoContrasena.focus(), 60);
+      }
+
+      function cerrarModalSeguridad() {
+        modalSeguridad.classList.add("hidden");
+        modalSeguridad.classList.remove("flex");
+        campoContrasena.value = "";
+        mensajeErrorContrasena.classList.add("hidden");
+      }
+
+      document.getElementById("btn-ver-contrasena").addEventListener("click", () => {
+        const oculto = campoContrasena.type === "password";
+        campoContrasena.type = oculto ? "text" : "password";
+        document.getElementById("icono-ojo-mostrar").classList.toggle("hidden", oculto);
+        document.getElementById("icono-ojo-ocultar").classList.toggle("hidden", !oculto);
+        campoContrasena.focus();
+      });
+
+      formularioSeguridad.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (campoContrasena.value === CONTRASENA_ADMIN) {
+          edicionDesbloqueada = true;
+          actualizarInterfazEstadoEdicion();
+          const pendiente = accionPendiente;
+          accionPendiente = null;
+          cerrarModalSeguridad();
+          mostrarAviso("Edición desbloqueada correctamente");
+          ejecutarAccionProtegida(pendiente);
+        } else {
+          mensajeErrorContrasena.classList.remove("hidden");
+          tarjetaModalSeguridad.classList.remove("sacudida-error");
+          void tarjetaModalSeguridad.offsetWidth;
+          tarjetaModalSeguridad.classList.add("sacudida-error");
+          campoContrasena.select();
+        }
+      });
+
+      document.getElementById("btn-cancelar-seguridad").addEventListener("click", () => {
+        accionPendiente = null;
+        cerrarModalSeguridad();
+      });
+
+      modalSeguridad.addEventListener("click", (e) => {
+        if (e.target === modalSeguridad) {
+          accionPendiente = null;
+          cerrarModalSeguridad();
+        }
+      });
+
+      // Bloqueo manual desde la barra superior
+      document.getElementById("btn-bloquear-manual").addEventListener("click", () => {
+        edicionDesbloqueada = false;
+        accionPendiente = null;
+        actualizarInterfazEstadoEdicion();
+        cerrarModalGestion();
+        mostrarAviso("Edición bloqueada de nuevo");
+      });
+
+      // =====================================================================
+      // 8. GESTIÓN DE PROGRAMAS Y DESCARGA PERMANENTE EN HTML
+      // =====================================================================
+      const modalGestion = document.getElementById("modal-gestion");
+      const formularioPrograma = document.getElementById("formulario-programa");
+      const entradaEnlaceIvoox = document.getElementById("entrada-enlace-ivoox");
+      const ayudaIdIvoox = document.getElementById("ayuda-id-ivoox");
+
+      function abrirModalGestion() {
+        renderizarListaModal();
+        modalGestion.classList.remove("hidden");
+        modalGestion.classList.add("flex");
+      }
+
+      function cerrarModalGestion() {
+        modalGestion.classList.add("hidden");
+        modalGestion.classList.remove("flex");
+      }
+
+      document.getElementById("btn-abrir-gestion").addEventListener("click", () => {
+        solicitarAccionProtegida({ tipo: "abrir_gestion" });
+      });
+
+      document.getElementById("btn-cerrar-gestion").addEventListener("click", cerrarModalGestion);
+      modalGestion.addEventListener("click", (e) => {
+        if (e.target === modalGestion) cerrarModalGestion();
+      });
+
+      // Eliminar programa desde el panel lateral derecho
+      document.getElementById("btn-eliminar-actual").addEventListener("click", () => {
+        if (programas.length === 0) return;
+        solicitarAccionProtegida({ tipo: "eliminar", indice: indiceSeleccionado });
+      });
+
+      // Restaurar parrilla por defecto
+      document.getElementById("btn-restaurar-defecto").addEventListener("click", () => {
+        solicitarAccionProtegida({ tipo: "restaurar" });
+      });
+
+      function eliminarProgramaPorIndice(idx) {
+        if (idx < 0 || idx >= programas.length) return;
+        const eliminado = programas[idx];
+        programas.splice(idx, 1);
+
+        if (indiceSeleccionado >= programas.length) {
+          indiceSeleccionado = Math.max(0, programas.length - 1);
+        }
+
+        guardarProgramasEnStorage();
+        reconstruirNodos3D();
+        renderizarPanelDetalle();
+        renderizarBarraInferior();
+        renderizarListaModal();
+        mostrarAviso(`Programa «${eliminado.titulo}» eliminado. Recuerda descargar el HTML para publicar.`);
+      }
+
+      function restaurarParrillaPorDefecto() {
+        programas = JSON.parse(JSON.stringify(PARRILLA_POR_DEFECTO));
+        indiceSeleccionado = 0;
+        estacionActiva = true;
+        guardarProgramasEnStorage();
+        reconstruirNodos3D();
+        renderizarPanelDetalle();
+        renderizarBarraInferior();
+        renderizarListaModal();
+        enfocarCamaraEnEstacion(0);
+        mostrarAviso("Parrilla por defecto restaurada");
+      }
+
+      // Detección en tiempo real del ID de iVoox al pegar enlace
+      entradaEnlaceIvoox.addEventListener("input", () => {
+        const valor = entradaEnlaceIvoox.value.trim();
+        if (!valor) {
+          ayudaIdIvoox.innerHTML = "Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.";
+          return;
+        }
+        const idDetectado = extraerIdIvoox(valor);
+        if (idDetectado) {
+          ayudaIdIvoox.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ID numérico de iVoox detectado: ${idDetectado}</span>`;
+        } else {
+          ayudaIdIvoox.innerHTML = '<span class="text-amber-300">No se detecta un ID numérico de iVoox; se reproducirá con el visualizador de estudio simulado.</span>';
+        }
+      });
+
+      // Alta de nuevo programa
+      formularioPrograma.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!edicionDesbloqueada) {
+          solicitarAccionProtegida({ tipo: "abrir_gestion" });
+          return;
+        }
+
+        const enlaceBruto = entradaEnlaceIvoox.value.trim();
+        const idExtraido = extraerIdIvoox(enlaceBruto);
+        const titulo = document.getElementById("entrada-titulo").value.trim();
+        const categoria = document.getElementById("entrada-categoria").value.trim();
+        const duracion = document.getElementById("entrada-duracion").value.trim();
+        const descripcion = document.getElementById("entrada-descripcion").value.trim();
+
+        if (!titulo || !categoria || !duracion || !descripcion) {
+          mostrarAviso("Completa título, categoría, duración y descripción");
+          return;
+        }
+
+        const urlFinal = idExtraido
+          ? (/^https?:\/\//i.test(enlaceBruto)
+              ? enlaceBruto
+              : `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${idExtraido}_1.html`)
+          : "";
+
+        const nuevoPrograma = {
+          id: "prog-" + Date.now(),
+          titulo,
+          ivooxId: idExtraido,
+          ivooxUrl: urlFinal,
+          categoria,
+          duracion,
+          descripcion,
+          color: PALETA_NODOS[programas.length % PALETA_NODOS.length]
+        };
+
+        programas.push(nuevoPrograma);
+        indiceSeleccionado = programas.length - 1;
+        estacionActiva = true;
+
+        guardarProgramasEnStorage();
+        reconstruirNodos3D();
+        renderizarPanelDetalle();
+        renderizarBarraInferior();
+        renderizarListaModal();
+        enfocarCamaraEnEstacion(indiceSeleccionado);
+
+        formularioPrograma.reset();
+        ayudaIdIvoox.innerHTML = "Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.";
+        mostrarAviso("Programa añadido. Pulsa «Descargar HTML para publicar» para guardarlo en la web.");
+      });
+
+      function renderizarListaModal() {
+        const contenedorLista = document.getElementById("lista-programas-modal");
+        const contadorModal = document.getElementById("contador-lista-modal");
+        contadorModal.textContent = `${programas.length} ${programas.length === 1 ? "programa" : "programas"}`;
+
+        contenedorLista.innerHTML = "";
+        if (programas.length === 0) {
+          contenedorLista.innerHTML = '<div class="p-3 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-400">La parrilla está vacía. Añade un programa desde el formulario de la izquierda.</div>';
+          return;
+        }
+
+        programas.forEach((prog, idx) => {
+          const fila = document.createElement("div");
+          fila.className = "p-3 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-between gap-2.5";
+
+          fila.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${escaparHtml(prog.color || "#ff6600")}"></span>
+                <span class="text-[11px] font-bold text-[#ff8533]">PROG. ${String(idx + 1).padStart(2, "0")}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 truncate">${escaparHtml(prog.categoria)}</span>
+                <span class="text-[10px] text-slate-400">${prog.ivooxId ? "ID " + escaparHtml(prog.ivooxId) : "Estudio"}</span>
+              </div>
+              <p class="text-xs font-bold text-white truncate mt-1">${escaparHtml(prog.titulo)}</p>
+            </div>
+
+            <button
+              type="button"
+              data-accion="eliminar-fila"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 transition flex-shrink-0"
+            >
+              Eliminar
+            </button>
+          `;
+
+          fila.querySelector('[data-accion="eliminar-fila"]').addEventListener("click", () => {
+            solicitarAccionProtegida({ tipo: "eliminar", indice: idx });
+          });
+
+          contenedorLista.appendChild(fila);
+        });
+      }
+
+      // =====================================================================
+      // 9. DESCARGA DEL HTML ACTUALIZADO PARA PUBLICAR (PERSISTENCIA REAL)
+      // =====================================================================
+      document.getElementById("btn-descargar-html-publicar").addEventListener("click", () => {
+        if (!edicionDesbloqueada) {
+          solicitarAccionProtegida({ tipo: "abrir_gestion" });
+          return;
+        }
+
+        // Generar identificador único de versión para invalidar cualquier caché anterior
+        const marcaTiempo = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+        const nuevaVersion = `v${marcaTiempo}_${Math.floor(100 + Math.random() * 900)}`;
+
+        // Construir delimitadores dinámicamente para evitar colisiones dentro del propio script
+        const marcaVersionInicio = "/*__" + "VERSION_START__" + "*/";
+        const marcaVersionFin = "/*__" + "VERSION_END__" + "*/";
+        const marcaProgramasInicio = "/*__" + "PROGRAMAS_START__" + "*/";
+        const marcaProgramasFin = "/*__" + "PROGRAMAS_END__" + "*/";
+
+        const escaparRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+        const regexVersion = new RegExp(
+          escaparRegex(marcaVersionInicio) + "[\\s\\S]*?" + escaparRegex(marcaVersionFin)
+        );
+        const regexProgramas = new RegExp(
+          escaparRegex(marcaProgramasInicio) + "[\\s\\S]*?" + escaparRegex(marcaProgramasFin)
+        );
+
+        const jsonProgramasSeguro = JSON.stringify(programas, null, 6).replace(/<\/script>/gi, "<\\/script>");
+
+        const bloqueVersionNuevo = `${marcaVersionInicio} const VERSION_PARRILLA = "${nuevaVersion}"; ${marcaVersionFin}`;
+        const bloqueProgramasNuevo = `${marcaProgramasInicio} const PROGRAMAS_INICIALES = ${jsonProgramasSeguro}; ${marcaProgramasFin}`;
+
+        const htmlListoParaPublicar = PLANTILLA_HTML_PRISTINA
+          .replace(regexVersion, () => bloqueVersionNuevo)
+          .replace(regexProgramas, () => bloqueProgramasNuevo);
+
+        const blob = new Blob([htmlListoParaPublicar], { type: "text/html;charset=utf-8" });
+        const urlDescarga = URL.createObjectURL(blob);
+        const enlaceDescarga = document.createElement("a");
+        enlaceDescarga.href = urlDescarga;
+        enlaceDescarga.download = "radio-traviesa-parrilla.html";
+        document.body.appendChild(enlaceDescarga);
+        enlaceDescarga.click();
+        document.body.removeChild(enlaceDescarga);
+        URL.revokeObjectURL(urlDescarga);
+
+        mostrarAviso(`Archivo radio-traviesa-parrilla.html descargado (${nuevaVersion}) listo para publicar`);
+      });
+
+      // Exportación opcional en JSON
+      document.getElementById("btn-exportar-json").addEventListener("click", () => {
+        const datosExportacion = {
+          emisora: "Radio Traviesa - IES La Contraviesa",
+          version: VERSION_PARRILLA,
+          fechaExportacion: new Date().toISOString(),
+          programas
+        };
+        const blob = new Blob([JSON.stringify(datosExportacion, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "radio-traviesa-parrilla.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        mostrarAviso("Copia en JSON descargada");
+      });
+
+      // =====================================================================
+      // 10. CONTROLES DE NAVEGACIÓN DE CÁMARA Y TECLADO
+      // =====================================================================
+      document.getElementById("btn-vista-general").addEventListener("click", volverAVistaGeneral);
+
+      document.getElementById("btn-anterior").addEventListener("click", () => {
+        if (programas.length === 0) return;
+        const anterior = (indiceSeleccionado - 1 + programas.length) % programas.length;
+        seleccionarPrograma(anterior, true);
+      });
+
+      document.getElementById("btn-siguiente").addEventListener("click", () => {
+        if (programas.length === 0) return;
+        const siguiente = (indiceSeleccionado + 1) % programas.length;
+        seleccionarPrograma(siguiente, true);
+      });
+
+      document.getElementById("btn-alternar-rotacion").addEventListener("click", () => {
+        orbitaAutomatica = !orbitaAutomatica;
+        const punto = document.getElementById("punto-rotacion");
+        const etiqueta = document.getElementById("etiqueta-rotacion");
+        if (orbitaAutomatica) {
+          punto.className = "w-2 h-2 rounded-full bg-cyan-400";
+          etiqueta.textContent = "Órbita activa";
+        } else {
+          punto.className = "w-2 h-2 rounded-full bg-slate-500";
+          etiqueta.textContent = "Órbita pausada";
+        }
+      });
+
+      document.getElementById("btn-minimizar-panel").addEventListener("click", () => {
+        const cajon = document.getElementById("panel-programa-detalle");
+        cajon.classList.add("translate-x-[120%]", "opacity-0", "pointer-events-none");
+        document.getElementById("btn-mostrar-panel").classList.remove("hidden");
+      });
+
+      document.getElementById("btn-mostrar-panel").addEventListener("click", () => {
+        const cajon = document.getElementById("panel-programa-detalle");
+        cajon.classList.remove("translate-x-[120%]", "opacity-0", "pointer-events-none");
+        document.getElementById("btn-mostrar-panel").classList.add("hidden");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (modalSeguridad.classList.contains("flex")) {
+          if (e.key === "Escape") {
+            accionPendiente = null;
+            cerrarModalSeguridad();
+          }
+          return;
+        }
+        if (modalGestion.classList.contains("flex")) {
+          if (e.key === "Escape") cerrarModalGestion();
+          return;
+        }
+        if (programas.length > 0) {
+          if (e.key === "ArrowRight") {
+            seleccionarPrograma((indiceSeleccionado + 1) % programas.length, true);
+          } else if (e.key === "ArrowLeft") {
+            seleccionarPrograma((indiceSeleccionado - 1 + programas.length) % programas.length, true);
+          }
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        if (!renderizador) return;
+        const ancho = contenedor.clientWidth;
+        const alto = contenedor.clientHeight;
+        camara.aspect = ancho / alto;
+        camara.updateProjectionMatrix();
+        renderizador.setSize(ancho, alto);
+      });
+
+      // =====================================================================
+      // 11. BUCLE DE ANIMACIÓN 3D Y SIMULADOR DE ONDAS
+      // =====================================================================
+      const reloj = new THREE.Clock();
+
+      function animar() {
+        requestAnimationFrame(animar);
+        const tiempo = reloj.getElapsedTime();
+
+        // Movimiento sutil del micrófono y pulso de la baliza "EN EL AIRE"
+        grupoMicrofono.position.y = 2.92 + Math.sin(tiempo * 2.1) * 0.04;
+        const pulsoAire = 0.65 + Math.sin(tiempo * 4.2) * 0.35;
+        matFrontalBaliza.emissiveIntensity = 1.2 + pulsoAire * 0.65;
+        luzBalizaEnElAire.intensity = 10 + pulsoAire * 8;
+        diafragmaLuminoso.material.emissiveIntensity = (estacionActiva ? 1.5 : 0.95) + Math.sin(tiempo * 5.8) * 0.35;
+
+        // Anillos orbitales giratorios
+        anillosOnda.forEach((anillo, idx) => {
+          anillo.rotation.y += anillo.userData.velY * 0.015;
+          const amplitud = estacionActiva ? 0.08 : 0.03;
+          const esc = 1 + Math.sin(tiempo * (estacionActiva ? 4.4 : 2.1) + idx * 1.4) * amplitud;
+          anillo.scale.set(esc, esc, esc);
+        });
+
+        // Analizador de espectro circular de 48 barras
+        const reproduciendoAlgo = estacionActiva || simuladorReproduciendo;
+        const multAmplitud = reproduciendoAlgo ? (simuladorReproduciendo ? 2.35 : 1.95) : 0.85;
+        const multVelocidad = reproduciendoAlgo ? (simuladorReproduciendo ? 7.8 : 6.2) : 2.8;
+
+        for (let i = 0; i < NUM_BARRAS_ESPECTRO; i++) {
+          const barra = barrasEspectro[i];
+          const onda1 = Math.sin(tiempo * multVelocidad + i * 0.42);
+          const onda2 = Math.cos(tiempo * (multVelocidad * 0.65) - i * 0.25);
+          const normalizado = Math.max(0.14, (onda1 + onda2 + 2) / 4);
+          const alturaObjetivo = 0.16 + normalizado * multAmplitud;
+
+          barra.scale.y += (alturaObjetivo - barra.scale.y) * 0.18;
+
+          if (normalizado > 0.74 && reproduciendoAlgo) {
+            barra.material.color.setHex(0xff6600);
+            barra.material.emissive.setHex(0xf59e0b);
+          } else {
+            barra.material.color.setHex(0x06b6d4);
+            barra.material.emissive.setHex(0x06b6d4);
+          }
+        }
+
+        // Actualizar visualizador simulado en el DOM si está abierto y reproduciendo
+        if (simuladorReproduciendo) {
+          const contenedorOndas = document.getElementById("ondas-visualizador-simulado");
+          if (contenedorOndas) {
+            const hijos = contenedorOndas.children;
+            for (let i = 0; i < hijos.length; i++) {
+              const h = 18 + Math.abs(Math.sin(tiempo * 7.5 + i * 0.55)) * 78;
+              hijos[i].style.height = `${h.toFixed(0)}%`;
+            }
+          }
+          const barraProg = document.getElementById("barra-progreso-simulado");
+          if (barraProg) {
+            progresoSimulado = (progresoSimulado + 0.04) % 100;
+            barraProg.style.width = `${progresoSimulado.toFixed(1)}%`;
+          }
+        }
+
+        // Partículas ambientales
+        const attrPos = geoParticulas.attributes.position;
+        for (let i = 0; i < NUM_PARTICULAS; i++) {
+          const meta = metaParticulas[i];
+          meta.ang += meta.vel * (reproduciendoAlgo ? 0.0045 : 0.0022);
+          const ondaY = Math.sin(tiempo * (reproduciendoAlgo ? 2.4 : 1.2) + meta.fase) * (reproduciendoAlgo ? 0.48 : 0.2);
+
+          attrPos.array[i * 3] = Math.cos(meta.ang) * meta.dist;
+          attrPos.array[i * 3 + 1] = meta.baseY + ondaY;
+          attrPos.array[i * 3 + 2] = Math.sin(meta.ang) * meta.dist;
+        }
+        attrPos.needsUpdate = true;
+
+        // Nodos orbitales de programas
+        modulosEstacion.forEach((mod) => {
+          const esHover = mod.indice === indiceHover;
+          const esSel = mod.indice === indiceSeleccionado && estacionActiva;
+
+          const yObjetivo = esSel ? 0.28 : esHover ? 0.18 : 0;
+          const escObjetivo = esSel ? 1.07 : esHover ? 1.04 : 1.0;
+
+          mod.grupo.position.y += (yObjetivo - mod.grupo.position.y) * 0.12;
+          const escActual = mod.grupo.scale.x;
+          const sigEsc = escActual + (escObjetivo - escActual) * 0.12;
+          mod.grupo.scale.set(sigEsc, sigEsc, sigEsc);
+
+          mod.grupoDisco.rotation.y += esSel ? 0.048 : 0.009;
+
+          if (esSel) {
+            mod.haloSuelo.material.opacity = 0.75 + Math.sin(tiempo * 4.5) * 0.22;
+          } else if (esHover) {
+            mod.haloSuelo.material.opacity = 0.72;
+          }
+        });
+
+        // Cámara suave u órbita automática
+        if (controles) {
+          if (transicionCamaraActiva) {
+            camara.position.lerp(camaraDeseada, 0.065);
+            controles.target.lerp(objetivoDeseado, 0.075);
+
+            if (
+              camara.position.distanceTo(camaraDeseada) < 0.06 &&
+              controles.target.distanceTo(objetivoDeseado) < 0.05
+            ) {
+              transicionCamaraActiva = false;
+            }
+          } else if (orbitaAutomatica) {
+            const offset = camara.position.clone().sub(controles.target);
+            const angRot = 0.0014;
+            const cosA = Math.cos(angRot);
+            const sinA = Math.sin(angRot);
+            const nuevoX = offset.x * cosA - offset.z * sinA;
+            const nuevoZ = offset.x * sinA + offset.z * cosA;
+            camara.position.x = controles.target.x + nuevoX;
+            camara.position.z = controles.target.z + nuevoZ;
+          }
+          controles.update();
+        }
+
+        if (renderizador) {
+          renderizador.render(escena, camara);
+        }
+      }
+
+      // =====================================================================
+      // 12. ARRANQUE INICIAL DE LA INTERFAZ Y ESCENA
+      // =====================================================================
+      actualizarInterfazEstadoEdicion();
+      reconstruirNodos3D();
+      renderizarPanelDetalle();
+      renderizarBarraInferior();
+      animar();
+    });
+  </script>
+
+
+      <script>
+        (function() {
+          // The root element's background fills the whole page. As in CSS,
+          // the body's background is used when the root element has none.
+          function getPageBackgroundColor() {
+            var docStyle = window.getComputedStyle(document.documentElement);
+            var color = docStyle.backgroundColor;
+            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
+                docStyle.backgroundImage === 'none' && document.body) {
+              color = window.getComputedStyle(document.body).backgroundColor;
+            }
+            return color || '';
+          }
+
+          var lastReportedColor = '';
+          function reportBackgroundColor() {
+            try {
+              var color = getPageBackgroundColor();
+              if (color === lastReportedColor) return;
+              lastReportedColor = color;
+              window.parent.postMessage({
+                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
+                backgroundColor: color
+              }, '*');
+            } catch (e) {}
+          }
+
+          // The page background usually changes through an attribute on html
+          // or body (for example a theme class), a style sheet in head, or the
+          // system color scheme.
+          if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(reportBackgroundColor);
+            observer.observe(document.documentElement, {attributes: true});
+            if (document.body) {
+              observer.observe(document.body, {attributes: true});
+            }
+            if (document.head) {
+              observer.observe(document.head, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
+          }
+          var colorSchemeQuery =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
+            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
+          }
+          window.addEventListener('load', reportBackgroundColor);
+          window.addEventListener('transitionend', reportBackgroundColor);
+          window.addEventListener('animationend', reportBackgroundColor);
+          reportBackgroundColor();
+        })();
+      </script>
+    </body></html>
