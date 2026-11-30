@@ -13,15 +13,9 @@
   <!-- Tailwind CSS para maquetación responsiva y utilidades -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Configuración de importmap para Three.js y OrbitControls vía CDN -->
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
+  <!-- Three.js r128 y OrbitControls desde cdnjs -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 
   <style>
     :root {
@@ -173,8 +167,8 @@
     /* ===================================================================== */
     @media (max-width: 768px) {
       #contenedor-canvas {
-        top: 90px;
-        height: calc(100% - 90px);
+        top: 84px;
+        height: calc(100% - 84px);
         transition: opacity 0.25s ease;
       }
 
@@ -204,6 +198,23 @@
         display: flex !important;
       }
     }
+
+    @media (max-width: 420px) {
+      .cabecera-movil-compacta {
+        padding-left: 0.45rem !important;
+        padding-right: 0.45rem !important;
+        gap: 0.25rem !important;
+      }
+      .titulo-movil-compacto {
+        font-size: 0.78rem !important;
+        letter-spacing: -0.02em !important;
+      }
+      .insignia-vivo-compacta {
+        padding-left: 0.35rem !important;
+        padding-right: 0.35rem !important;
+        font-size: 8px !important;
+      }
+    }
   </style>
 </head>
 <body class="vista-movil-escuchar">
@@ -215,27 +226,26 @@
   <div class="relative z-10 pointer-events-none flex flex-col justify-between w-full h-full p-1.5 md:p-4">
 
     <!-- ===================================================================== -->
-    <!-- BLOQUE SUPERIOR: CABECERA COMPACTA EN MÓVIL (<=46px) Y COMPLETA EN PC -->
+    <!-- BLOQUE SUPERIOR: CABECERA COMPACTA EN MÓVIL Y COMPLETA EN ESCRITORIO  -->
     <!-- ===================================================================== -->
-    <div class="pointer-events-auto flex flex-col gap-1.5 md:gap-0">
-      <header class="panel-cristal rounded-xl md:rounded-2xl h-[44px] md:h-auto px-2.5 md:px-5 md:py-3 flex items-center justify-between gap-2">
-        <!-- Identidad compacta -->
-        <div class="flex items-center gap-2 md:gap-3 min-w-0">
-          <div class="w-7 h-7 md:w-11 md:h-11 rounded-lg md:rounded-xl bg-gradient-to-br from-[#ff6600]/30 via-amber-500/20 to-slate-950 border border-[#ff6600]/45 flex items-center justify-center flex-shrink-0">
+    <div class="pointer-events-auto flex flex-col gap-1 md:gap-0">
+      <header class="panel-cristal cabecera-movil-compacta rounded-xl md:rounded-2xl h-[42px] md:h-auto px-2 md:px-5 md:py-3 flex items-center justify-between gap-1.5 md:gap-2">
+        <!-- Identidad compacta sin recortar a "R..." -->
+        <div class="flex items-center gap-1.5 md:gap-3 min-w-0">
+          <div class="hidden min-[340px]:flex w-6 h-6 md:w-11 md:h-11 rounded-lg md:rounded-xl bg-gradient-to-br from-[#ff6600]/30 via-amber-500/20 to-slate-950 border border-[#ff6600]/45 items-center justify-center flex-shrink-0">
             <div class="mini-ecualizador flex items-end gap-0.5" aria-hidden="true">
               <span></span><span></span><span></span><span></span>
             </div>
           </div>
 
           <div class="min-w-0">
-            <div class="flex items-center gap-1.5 md:gap-2">
-              <h1 class="text-sm md:text-xl font-bold tracking-tight text-white truncate">
+            <div class="flex items-center gap-1 md:gap-2">
+              <h1 class="titulo-movil-compacto text-[13px] sm:text-sm md:text-xl font-bold tracking-tight text-white whitespace-nowrap">
                 Radio <span class="text-[#ff6600]">Traviesa</span>
               </h1>
-              <span class="inline-flex items-center gap-1 px-1.5 md:px-2.5 py-0.5 rounded-full text-[9px] md:text-[11px] font-bold tracking-wider uppercase bg-[#ff6600]/20 text-amber-200 border border-[#ff6600]/50 flex-shrink-0">
+              <span class="insignia-vivo-compacta inline-flex items-center gap-1 px-1.5 md:px-2.5 py-0.5 rounded-full text-[9px] md:text-[11px] font-bold tracking-wider uppercase bg-[#ff6600]/20 text-amber-200 border border-[#ff6600]/50 flex-shrink-0">
                 <span class="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-[#ff6600] punto-directo"></span>
-                <span class="hidden sm:inline">EN EL AIRE</span>
-                <span class="sm:hidden">AIRE</span>
+                <span>EN VIVO</span>
               </span>
             </div>
             <p class="hidden md:block text-xs text-slate-300 mt-0.5">
@@ -245,9 +255,9 @@
         </div>
 
         <!-- Botones de estado de edición y gestión -->
-        <div class="flex items-center gap-1.5 md:gap-2 flex-shrink-0">
+        <div class="flex items-center gap-1 md:gap-2 flex-shrink-0">
           <!-- Indicador compacto en móvil / completo en escritorio -->
-          <div id="insignia-estado-edicion" class="inline-flex items-center gap-1.5 px-2 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/35">
+          <div id="insignia-estado-edicion" class="inline-flex items-center gap-1 md:gap-1.5 px-1.5 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/35">
             <span id="emoji-candado-estado" aria-hidden="true">🔒</span>
             <span id="texto-estado-edicion" class="hidden md:inline">Edición bloqueada</span>
             <button
@@ -260,31 +270,29 @@
             </button>
           </div>
 
-          <!-- Botón de gestión (visible en escritorio; en móvil también existe en pestaña) -->
+          <!-- Botón de gestión -->
           <button
             id="btn-abrir-gestion"
             type="button"
-            title="Gestionar o publicar programas"
-            class="inline-flex items-center gap-1 px-2.5 md:px-3.5 py-1.5 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-sm font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition shadow-md shadow-[#ff6600]/25"
+            title="Añadir, quitar o publicar programas"
+            class="inline-flex items-center gap-0.5 md:gap-1 px-2 md:px-3.5 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-sm font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition shadow-md shadow-[#ff6600]/25 whitespace-nowrap"
           >
-            <svg class="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <svg class="w-3 h-3 md:w-4 md:h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
             <span class="hidden md:inline">Añadir / Publicar</span>
-            <span class="md:hidden">Editar</span>
+            <span class="md:hidden">Añadir</span>
           </button>
 
-          <!-- Enlace directo a iVoox -->
+          <!-- Enlace directo a iVoox en cabecera de escritorio -->
           <a
             href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html"
             target="_blank"
             rel="noopener noreferrer"
+            onclick="return abrirEnlaceExterno(event, this.href)"
             class="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900/85 hover:bg-slate-800 text-cyan-200 border border-cyan-400/30 transition"
           >
-            <span>Canal iVoox</span>
-            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-            </svg>
+            <span>Abrir en iVoox ↗</span>
           </a>
         </div>
       </header>
@@ -297,21 +305,21 @@
         <button
           id="tab-movil-escuchar"
           type="button"
-          class="py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-[#ff6600] text-slate-950 transition truncate"
+          class="py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-bold bg-[#ff6600] text-slate-950 transition whitespace-nowrap"
         >
-          🎧 Escuchar programas
+          🎧 Escuchar
         </button>
         <button
           id="tab-movil-estudio"
           type="button"
-          class="py-1.5 px-1.5 rounded-lg text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition truncate"
+          class="py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition whitespace-nowrap"
         >
           🌐 Estudio 3D
         </button>
         <button
           id="tab-movil-gestionar"
           type="button"
-          class="py-1.5 px-1.5 rounded-lg text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition truncate"
+          class="py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition whitespace-nowrap"
         >
           ⚙️ Gestionar
         </button>
@@ -324,51 +332,77 @@
     <section
       id="vista-movil-escuchar"
       aria-label="Reproductor y lista de programas para móvil"
-      class="md:hidden pointer-events-auto flex-1 flex flex-col gap-2 mt-1.5 overflow-hidden"
+      class="md:hidden pointer-events-auto flex-1 flex flex-col gap-1.5 mt-1.5 overflow-hidden"
     >
-      <!-- Tarjeta fija superior con el reproductor de iVoox activo -->
-      <div class="panel-cristal rounded-xl p-2.5 flex-shrink-0 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-              <span id="movil-prog-numero" class="text-[#ff8533]">PROG. 01</span>
-              <span>·</span>
-              <span id="movil-prog-categoria" class="truncate text-cyan-300">Movilidad Europea</span>
-            </div>
-            <h2 id="movil-prog-titulo" class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">
-              Erasmus+ KA121 - IES La Contraviesa
-            </h2>
-          </div>
+      <!-- Barra rápida superior con acceso a pantalla completa -->
+      <div class="panel-cristal rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2 flex-shrink-0">
+        <span class="text-[10px] font-semibold text-slate-300 truncate">
+          IES La Contraviesa · Emisora
+        </span>
+        <a
+          id="movil-btn-pantalla-completa"
+          href="https://flupion.github.io/web/"
+          target="_blank"
+          rel="noopener noreferrer"
+          onclick="return abrirEnlaceExterno(event, this.href)"
+          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/40 flex-shrink-0 transition whitespace-nowrap"
+        >
+          <span>↗ Pantalla completa</span>
+        </a>
+      </div>
 
+      <!-- Tarjeta fija con el reproductor de iVoox activo y botones anti-bloqueo -->
+      <div class="panel-cristal rounded-xl p-2 flex-shrink-0 space-y-1.5">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+            <span id="movil-prog-numero" class="text-[#ff8533] flex-shrink-0">PROG. 01</span>
+            <span>·</span>
+            <span id="movil-prog-categoria" class="truncate text-cyan-300">Movilidad Europea</span>
+          </div>
+          <h2 id="movil-prog-titulo" class="text-xs font-bold text-white truncate mt-0.5">
+            Erasmus+ KA121 - IES La Contraviesa
+          </h2>
+        </div>
+
+        <!-- Reproductor incrustado compacto (125px de alto) -->
+        <div id="movil-contenedor-reproductor"></div>
+
+        <!-- Fila de acciones externas anti-bloqueo + copiar enlace -->
+        <div class="flex items-center gap-1.5 pt-0.5">
           <a
             id="movil-enlace-ivoox"
             href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html"
             target="_blank"
             rel="noopener noreferrer"
-            class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#ff6600]/20 hover:bg-[#ff6600]/35 text-amber-200 border border-[#ff6600]/50 flex-shrink-0 transition"
+            onclick="return abrirEnlaceExterno(event, this.href)"
+            class="flex-1 text-center px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 transition truncate"
           >
             Abrir en iVoox ↗
           </a>
+          <button
+            id="movil-btn-copiar-enlace"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 hover:bg-slate-800 text-cyan-200 border border-cyan-400/35 transition whitespace-nowrap flex-shrink-0"
+          >
+            Copiar enlace
+          </button>
         </div>
-
-        <!-- Reproductor incrustado compacto (125px de alto) -->
-        <div id="movil-contenedor-reproductor"></div>
       </div>
 
-      <!-- Lista vertical desplazable de todos los programas con botones táctiles grandes -->
-      <div class="panel-cristal rounded-xl p-2.5 flex-1 flex flex-col min-h-0">
-        <div class="flex items-center justify-between px-1 pb-1.5 border-b border-white/10 flex-shrink-0">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-200">
-            Programas de la emisora
+      <!-- Lista vertical desplazable de todos los programas con botones táctiles -->
+      <div class="panel-cristal rounded-xl p-2 flex-1 flex flex-col min-h-0">
+        <div class="flex items-center justify-between px-1 pb-1 border-b border-white/10 flex-shrink-0">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-amber-200">
+            Parrilla de programas
           </span>
-          <span id="movil-contador-programas" class="text-[11px] font-bold text-[#ff8533]">
+          <span id="movil-contador-programas" class="text-[10px] font-bold text-[#ff8533]">
             5 programas
           </span>
         </div>
 
         <div
           id="movil-lista-programas"
-          class="mt-2 flex-1 overflow-y-auto scroll-estudio space-y-2 pr-0.5"
+          class="mt-1.5 flex-1 overflow-y-auto scroll-estudio space-y-1.5 pr-0.5"
         >
           <!-- Tarjetas táctiles generadas dinámicamente -->
         </div>
@@ -378,44 +412,38 @@
     <!-- ===================================================================== -->
     <!-- ZONA CENTRAL: CONTROLES DE CÁMARA 3D Y PANEL LATERAL EN ESCRITORIO    -->
     <!-- ===================================================================== -->
-    <div class="relative flex-1 flex flex-col md:flex-row items-start justify-between my-1.5 md:my-2.5 gap-2.5 overflow-hidden">
+    <div class="relative flex-1 flex flex-col md:flex-row items-start justify-between my-1 md:my-2.5 gap-2 overflow-hidden">
 
       <!-- Controles flotantes de cámara 3D (visibles en escritorio y en pestaña Estudio 3D móvil) -->
-      <div id="controles-3d-flotantes" class="pointer-events-auto flex flex-row md:flex-col gap-1.5 md:gap-2 flex-wrap">
+      <div id="controles-3d-flotantes" class="pointer-events-auto flex flex-row md:flex-col gap-1.5 md:gap-2 flex-wrap w-full md:w-auto">
         <button
           id="btn-vista-general"
           type="button"
           title="Volver a la vista general del estudio 3D"
-          class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-2.5 md:px-3 py-2 md:py-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition border border-cyan-400/25"
+          class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-2.5 md:px-3 py-1.5 md:py-2.5 rounded-xl text-[11px] md:text-xs font-medium flex items-center gap-1.5 transition border border-cyan-400/25"
         >
-          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-3.5 h-3.5 md:w-4 md:h-4 text-cyan-400 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
           </svg>
           <span>Vista general</span>
         </button>
 
-        <div class="flex gap-1.5">
+        <div class="flex gap-1.5 flex-1 md:flex-initial">
           <button
             id="btn-anterior"
             type="button"
             title="Programa anterior"
-            class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition border border-[#ff6600]/30 flex-1"
+            class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl text-[11px] md:text-xs font-semibold flex items-center justify-center gap-1 transition border border-[#ff6600]/35 flex-1"
           >
-            <svg class="w-4 h-4 text-[#ff6600]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-            </svg>
-            <span class="md:hidden">Anterior</span>
+            <span>◀ Anterior</span>
           </button>
           <button
             id="btn-siguiente"
             type="button"
             title="Siguiente programa"
-            class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition border border-[#ff6600]/30 flex-1"
+            class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-2.5 md:px-3 py-1.5 md:py-2 rounded-xl text-[11px] md:text-xs font-semibold flex items-center justify-center gap-1 transition border border-[#ff6600]/35 flex-1"
           >
-            <span class="md:hidden">Siguiente</span>
-            <svg class="w-4 h-4 text-[#ff6600]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-            </svg>
+            <span>Siguiente ▶</span>
           </button>
         </div>
 
@@ -423,7 +451,7 @@
           id="btn-alternar-rotacion"
           type="button"
           title="Activar o pausar la rotación automática de cámara"
-          class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-2.5 md:px-3 py-2 md:py-2.5 rounded-xl text-xs font-medium flex items-center gap-2 transition border border-cyan-400/25"
+          class="tarjeta-suave hover:bg-slate-800/90 text-slate-100 px-2.5 md:px-3 py-1.5 md:py-2.5 rounded-xl text-[11px] md:text-xs font-medium flex items-center gap-1.5 transition border border-cyan-400/25"
         >
           <span id="punto-rotacion" class="w-2 h-2 rounded-full bg-cyan-400"></span>
           <span id="etiqueta-rotacion">Órbita activa</span>
@@ -450,15 +478,15 @@
       </div>
 
       <!-- Mini tarjeta flotante de episodio seleccionado en pestaña Estudio 3D de móvil -->
-      <div id="tarjeta-estudio-movil" class="md:hidden pointer-events-auto mt-auto w-full panel-cristal rounded-xl p-2.5 flex items-center justify-between gap-2">
+      <div id="tarjeta-estudio-movil" class="md:hidden pointer-events-auto mt-auto w-full panel-cristal rounded-xl p-2 flex items-center justify-between gap-2">
         <div class="min-w-0 flex-1">
-          <p id="estudio-movil-sub" class="text-[10px] font-bold uppercase text-[#ff8533]">PROG. 01 · Movilidad Europea</p>
+          <p id="estudio-movil-sub" class="text-[10px] font-bold uppercase text-[#ff8533] truncate">PROG. 01 · Movilidad Europea</p>
           <p id="estudio-movil-titulo" class="text-xs font-bold text-white truncate">Erasmus+ KA121 - IES La Contraviesa</p>
         </div>
         <button
           id="btn-ir-escuchar-desde-3d"
           type="button"
-          class="px-3 py-2 rounded-lg text-xs font-bold bg-[#ff6600] text-slate-950 flex-shrink-0"
+          class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#ff6600] text-slate-950 flex-shrink-0 whitespace-nowrap"
         >
           Escuchar 🎧
         </button>
@@ -505,7 +533,7 @@
         <!-- Reproductor integrado en escritorio -->
         <div id="contenedor-reproductor" class="mt-4"></div>
 
-        <!-- Pie del panel con enlace a iVoox y botón rápido de eliminar -->
+        <!-- Pie del panel con enlace a iVoox, copiar enlace y eliminar -->
         <div class="mt-4 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
           <button
             id="btn-eliminar-actual"
@@ -518,15 +546,26 @@
             <span>Eliminar programa</span>
           </button>
 
-          <a
-            id="detalle-enlace-ivoox"
-            href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#ff6600]/20 hover:bg-[#ff6600]/30 text-amber-200 border border-[#ff6600]/45 transition"
-          >
-            <span>Abrir en iVoox ↗</span>
-          </a>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="detalle-btn-copiar-enlace"
+              type="button"
+              class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900/90 hover:bg-slate-800 text-cyan-200 border border-cyan-400/35 transition"
+            >
+              <span>Copiar enlace</span>
+            </button>
+
+            <a
+              id="detalle-enlace-ivoox"
+              href="https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              onclick="return abrirEnlaceExterno(event, this.href)"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#ff6600]/20 hover:bg-[#ff6600]/30 text-amber-200 border border-[#ff6600]/45 transition"
+            >
+              <span>Abrir en iVoox ↗</span>
+            </a>
+          </div>
         </div>
       </aside>
     </div>
@@ -853,17 +892,110 @@
   <!-- Aviso emergente flotante (Toast) -->
   <div
     id="aviso-flotante"
-    class="fixed top-14 md:top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300 px-3.5 py-2 rounded-xl panel-cristal border border-[#ff6600]/50 text-[11px] sm:text-sm font-medium text-white shadow-2xl flex items-center gap-2 max-w-[92vw]"
+    class="fixed top-14 md:top-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300 px-3.5 py-2 rounded-xl panel-cristal border border-[#ff6600]/50 text-[11px] sm:text-sm font-medium text-white shadow-2xl flex items-center gap-2 max-w-[94vw]"
   >
     <span class="w-2 h-2 rounded-full bg-[#ff6600] flex-shrink-0"></span>
     <span id="texto-aviso-flotante" class="truncate">Acción completada</span>
   </div>
 
   <!-- ======================================================================= -->
+  <!-- UTILIDADES GLOBALES ANTI-BLOQUEO PARA IFRAMES DE GOOGLE SITES           -->
+  <!-- ======================================================================= -->
+  <script>
+    function mostrarNotificacionRapida(mensaje) {
+      var aviso = document.getElementById("aviso-flotante");
+      var texto = document.getElementById("texto-aviso-flotante");
+      if (!aviso || !texto) return;
+      texto.textContent = mensaje;
+      aviso.classList.remove("opacity-0", "-translate-y-2");
+      aviso.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(aviso._temporizador);
+      aviso._temporizador = setTimeout(function () {
+        aviso.classList.remove("opacity-100", "translate-y-0");
+        aviso.classList.add("opacity-0", "-translate-y-2");
+      }, 3400);
+    }
+
+    function copiarEnlacePortapapeles(url) {
+      if (!url) return;
+      try {
+        var area = document.createElement("textarea");
+        area.value = url;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "-9999px";
+        area.style.left = "-9999px";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        var exito = document.execCommand("copy");
+        document.body.removeChild(area);
+        if (exito) {
+          mostrarNotificacionRapida("Enlace copiado al portapapeles");
+          return;
+        }
+      } catch (err) {
+        // Respaldo con API moderna si execCommand falla
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(function () {
+          mostrarNotificacionRapida("Enlace copiado al portapapeles");
+        }).catch(function () {
+          mostrarNotificacionRapida("Enlace: " + url);
+        });
+      } else {
+        mostrarNotificacionRapida("Enlace: " + url);
+      }
+    }
+
+    function abrirEnlaceExterno(evento, url) {
+      if (evento) {
+        evento.preventDefault();
+        evento.stopPropagation();
+      }
+      if (!url) return false;
+
+      // 1. Intento síncrono dentro de la activación del usuario
+      var nuevaVentana = null;
+      try {
+        nuevaVentana = window.open(url, "_blank");
+        if (nuevaVentana) {
+          try {
+            nuevaVentana.opener = null;
+          } catch (eOpener) {}
+          return false;
+        }
+      } catch (eOpen) {
+        nuevaVentana = null;
+      }
+
+      // 2. Respaldo compatible con allow-top-navigation-by-user-activation de Google Sites
+      try {
+        if (window.top && window.top !== window) {
+          window.top.location.href = url;
+          return false;
+        }
+      } catch (eTop) {
+        // El sandbox bloqueó el acceso a window.top
+      }
+
+      // 3. Respaldo final en el propio marco o aviso con el enlace seleccionable
+      try {
+        window.location.href = url;
+      } catch (eSelf) {
+        copiarEnlacePortapapeles(url);
+        mostrarNotificacionRapida("Enlace copiado. Pégalo en tu navegador: " + url);
+      }
+      return false;
+    }
+  </script>
+
+  <!-- ======================================================================= -->
   <!-- BLOQUE DELIMITADO DE VERSIÓN Y PROGRAMAS INICIALES (NO ALTERAR MARCAS)  -->
   <!-- ======================================================================= -->
   <script>
-    /*__VERSION_START__*/ const VERSION_PARRILLA = "v2"; /*__VERSION_END__*/
+    /*__VERSION_START__*/ const VERSION_PARRILLA = "v3"; /*__VERSION_END__*/
     /*__PROGRAMAS_START__*/ const PROGRAMAS_INICIALES = [
       {
         "id": "prog-erasmus-ka121",
@@ -919,22 +1051,20 @@
   </script>
 
   <!-- ======================================================================= -->
-  <!-- LÓGICA PRINCIPAL DE LA APLICACIÓN Y ESCENA 3D CON THREE.JS              -->
+  <!-- LÓGICA PRINCIPAL DE LA APLICACIÓN Y ESCENA 3D CON THREE.JS (r128)       -->
   <!-- ======================================================================= -->
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    document.addEventListener('DOMContentLoaded', () => {
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
       // 1. CAPTURA INMEDIATA DE LA PLANTILLA PRÍSTINA ANTES DE TOCAR EL DOM O THREE.JS
-      const PLANTILLA_HTML_PRISTINA = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      var PLANTILLA_HTML_PRISTINA = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
 
       // 2. CONSTANTES DE SEGURIDAD, VERSIÓN Y ALMACENAMIENTO LOCAL
-      const CONTRASENA_ADMIN = "Radio1995";
-      const CLAVE_STORAGE = "radio_traviesa_parrilla_" + VERSION_PARRILLA;
-      const URL_IVOOX_BASE = "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html";
+      var CONTRASENA_ADMIN = "Radio1995";
+      var CLAVE_STORAGE = "radio_traviesa_parrilla_" + VERSION_PARRILLA;
+      var URL_IVOOX_BASE = "https://www.ivoox.com/en/erasmus-plus-k121-ies-la-contraviesa-audios-mp3_rf_107938590_1.html";
+      var URL_PUBLICA_APP = "https://flupion.github.io/web/";
 
-      const PARRILLA_POR_DEFECTO = [
+      var PARRILLA_POR_DEFECTO = [
         {
           id: "prog-erasmus-ka121",
           titulo: "Erasmus+ KA121 - IES La Contraviesa",
@@ -987,20 +1117,20 @@
         }
       ];
 
-      const PALETA_NODOS = ["#ff6600", "#f59e0b", "#06b6d4", "#fb7185", "#10b981", "#22d3ee"];
+      var PALETA_NODOS = ["#ff6600", "#f59e0b", "#06b6d4", "#fb7185", "#10b981", "#22d3ee"];
 
       // Estado de la sesión
-      let edicionDesbloqueada = false;
-      let accionPendiente = null;
-      let programas = cargarProgramas();
-      let indiceSeleccionado = 0;
-      let estacionActiva = true;
-      let orbitaAutomatica = true;
-      let simuladorReproduciendo = false;
-      let progresoSimulado = 28;
-      let pestanaMovilActiva = "escuchar";
+      var edicionDesbloqueada = false;
+      var accionPendiente = null;
+      var programas = cargarProgramas();
+      var indiceSeleccionado = 0;
+      var estacionActiva = true;
+      var orbitaAutomatica = true;
+      var simuladorReproduciendo = false;
+      var progresoSimulado = 28;
+      var pestanaMovilActiva = "escuchar";
+      var urlActivoActual = URL_IVOOX_BASE;
 
-      // Limpiar claves antiguas de otras versiones en localStorage
       limpiarCacheVersionesAntiguas();
 
       function limpiarCacheVersionesAntiguas() {
@@ -1057,16 +1187,7 @@
       }
 
       function mostrarAviso(mensaje) {
-        const aviso = document.getElementById("aviso-flotante");
-        const texto = document.getElementById("texto-aviso-flotante");
-        texto.textContent = mensaje;
-        aviso.classList.remove("opacity-0", "-translate-y-2");
-        aviso.classList.add("opacity-100", "translate-y-0");
-        clearTimeout(aviso._temporizador);
-        aviso._temporizador = setTimeout(() => {
-          aviso.classList.remove("opacity-100", "translate-y-0");
-          aviso.classList.add("opacity-0", "-translate-y-2");
-        }, 3200);
+        mostrarNotificacionRapida(mensaje);
       }
 
       function escaparHtml(cadena) {
@@ -1078,46 +1199,58 @@
       }
 
       // =====================================================================
-      // 3. ESCENA 3D INTERACTIVA CON THREE.JS
+      // 3. ESCENA 3D INTERACTIVA CON THREE.JS (r128)
       // =====================================================================
-      const contenedor = document.getElementById("contenedor-canvas");
-      const escena = new THREE.Scene();
+      var contenedor = document.getElementById("contenedor-canvas");
+      var escena = new THREE.Scene();
       escena.background = new THREE.Color(0x060913);
       escena.fog = new THREE.FogExp2(0x060913, 0.02);
 
-      const camara = new THREE.PerspectiveCamera(
+      var camara = new THREE.PerspectiveCamera(
         46,
         Math.max(1, contenedor.clientWidth) / Math.max(1, contenedor.clientHeight),
         0.1,
         140
       );
 
-      const POS_CAMARA_GENERAL = new THREE.Vector3(0, 7.8, 16.5);
-      const OBJETIVO_GENERAL = new THREE.Vector3(0, 1.5, 0);
+      var POS_CAMARA_GENERAL = new THREE.Vector3(0, 7.8, 16.5);
+      var OBJETIVO_GENERAL = new THREE.Vector3(0, 1.5, 0);
       camara.position.copy(POS_CAMARA_GENERAL);
 
-      let renderizador = null;
+      var renderizador = null;
       try {
         renderizador = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
         renderizador.setSize(Math.max(1, contenedor.clientWidth), Math.max(1, contenedor.clientHeight));
-        renderizador.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderizador.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderizador.toneMapping = THREE.ACESFilmicToneMapping;
         renderizador.toneMappingExposure = 1.2;
         contenedor.appendChild(renderizador.domElement);
       } catch (err) {
-        contenedor.innerHTML = '<div class="flex items-center justify-center h-full text-slate-300 p-6 text-center text-xs">Tu navegador no admite aceleración 3D WebGL. Puedes escuchar todos los programas desde la pestaña «Escuchar programas».</div>';
+        contenedor.innerHTML = '<div class="flex items-center justify-center h-full text-slate-300 p-6 text-center text-xs">Tu navegador no admite aceleración 3D WebGL. Puedes escuchar todos los programas desde la pestaña «Escuchar».</div>';
       }
 
       function redimensionarEscena3D() {
-        if (!renderizador) return;
-        const ancho = Math.max(1, contenedor.clientWidth);
-        const alto = Math.max(1, contenedor.clientHeight);
+        if (!renderizador || !contenedor) return;
+        var rect = contenedor.getBoundingClientRect();
+        var ancho = Math.max(1, Math.floor(rect.width || contenedor.clientWidth));
+        var alto = Math.max(1, Math.floor(rect.height || contenedor.clientHeight));
         camara.aspect = ancho / alto;
         camara.updateProjectionMatrix();
-        renderizador.setSize(ancho, alto);
+        renderizador.setSize(ancho, alto, false);
+        renderizador.render(escena, camara);
       }
 
-      const controles = renderizador ? new OrbitControls(camara, renderizador.domElement) : null;
+      // Observador de tamaño para iframes responsivos y cambios de pestaña móvil
+      if (typeof ResizeObserver !== "undefined" && contenedor) {
+        var observadorTamano = new ResizeObserver(function () {
+          requestAnimationFrame(redimensionarEscena3D);
+        });
+        observadorTamano.observe(contenedor);
+      }
+
+      var controles = (renderizador && THREE.OrbitControls)
+        ? new THREE.OrbitControls(camara, renderizador.domElement)
+        : null;
       if (controles) {
         controles.enableDamping = true;
         controles.dampingFactor = 0.06;
@@ -1126,7 +1259,7 @@
         controles.maxPolarAngle = Math.PI * 0.47;
         controles.minPolarAngle = 0.2;
         controles.target.copy(OBJETIVO_GENERAL);
-        controles.addEventListener("start", () => {
+        controles.addEventListener("start", function () {
           transicionCamaraActiva = false;
         });
       }
@@ -1281,8 +1414,23 @@
       anilloDoradoMicro.position.y = 0.27;
       grupoMicrofono.add(anilloDoradoMicro);
 
+      // Generador de geometría de cápsula compatible con Three.js r128
+      function crearGeometriaCapsulaR128(radio, longitudCilindro, segmentosCap, segmentosRadiales) {
+        const puntos = [];
+        const semiAltura = longitudCilindro / 2;
+        for (let i = 0; i <= segmentosCap; i++) {
+          const angulo = -Math.PI / 2 + (i / segmentosCap) * (Math.PI / 2);
+          puntos.push(new THREE.Vector2(Math.cos(angulo) * radio, -semiAltura + Math.sin(angulo) * radio));
+        }
+        for (let i = 0; i <= segmentosCap; i++) {
+          const angulo = (i / segmentosCap) * (Math.PI / 2);
+          puntos.push(new THREE.Vector2(Math.cos(angulo) * radio, semiAltura + Math.sin(angulo) * radio));
+        }
+        return new THREE.LatheGeometry(puntos, segmentosRadiales);
+      }
+
       const rejillaMetalica = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.41, 0.62, 14, 28),
+        crearGeometriaCapsulaR128(0.41, 0.62, 10, 28),
         new THREE.MeshStandardMaterial({
           color: 0xe2e8f0,
           metalness: 0.95,
@@ -1294,7 +1442,7 @@
       grupoMicrofono.add(rejillaMetalica);
 
       const diafragmaLuminoso = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.27, 0.45, 12, 20),
+        crearGeometriaCapsulaR128(0.27, 0.45, 8, 20),
         new THREE.MeshStandardMaterial({
           color: 0xff6600,
           emissive: 0xff6600,
@@ -1355,7 +1503,11 @@
         ctx.restore();
 
         const tex = new THREE.CanvasTexture(canvas);
-        tex.colorSpace = THREE.SRGBColorSpace;
+        if (THREE.SRGBColorSpace) {
+          tex.colorSpace = THREE.SRGBColorSpace;
+        } else if (THREE.sRGBEncoding) {
+          tex.encoding = THREE.sRGBEncoding;
+        }
         tex.anisotropy = 4;
         return tex;
       }
@@ -1583,7 +1735,11 @@
         ctx.fillText(etiquetaPie, 54, 345);
 
         const textura = new THREE.CanvasTexture(canvas);
-        textura.colorSpace = THREE.SRGBColorSpace;
+        if (THREE.SRGBColorSpace) {
+          textura.colorSpace = THREE.SRGBColorSpace;
+        } else if (THREE.sRGBEncoding) {
+          textura.encoding = THREE.sRGBEncoding;
+        }
         textura.anisotropy = 4;
         textura.needsUpdate = true;
         return textura;
@@ -1824,21 +1980,24 @@
           document.body.classList.remove("vista-movil-escuchar");
           document.body.classList.add("vista-movil-estudio");
 
-          tabMovilEstudio.className = "py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-[#ff6600] text-slate-950 transition truncate";
-          tabMovilEscuchar.className = "py-1.5 px-1.5 rounded-lg text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition truncate";
+          tabMovilEstudio.className = "py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-bold bg-[#ff6600] text-slate-950 transition whitespace-nowrap";
+          tabMovilEscuchar.className = "py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition whitespace-nowrap";
 
-          requestAnimationFrame(() => {
+          requestAnimationFrame(function () {
             redimensionarEscena3D();
-            if (programas.length > 0) {
-              enfocarCamaraEnEstacion(indiceSeleccionado);
-            }
+            requestAnimationFrame(function () {
+              redimensionarEscena3D();
+              if (programas.length > 0) {
+                enfocarCamaraEnEstacion(indiceSeleccionado);
+              }
+            });
           });
         } else {
           document.body.classList.remove("vista-movil-estudio");
           document.body.classList.add("vista-movil-escuchar");
 
-          tabMovilEscuchar.className = "py-1.5 px-1.5 rounded-lg text-[11px] font-bold bg-[#ff6600] text-slate-950 transition truncate";
-          tabMovilEstudio.className = "py-1.5 px-1.5 rounded-lg text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition truncate";
+          tabMovilEscuchar.className = "py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-bold bg-[#ff6600] text-slate-950 transition whitespace-nowrap";
+          tabMovilEstudio.className = "py-1.5 px-1 rounded-lg text-[10px] min-[330px]:text-[11px] font-semibold text-slate-200 hover:bg-white/10 transition whitespace-nowrap";
         }
       }
 
@@ -1853,11 +2012,21 @@
       // =====================================================================
       // 7. REPRODUCTOR IVOOX, VISTA MÓVIL Y PANELES DE ESCRITORIO
       // =====================================================================
+      function obtenerUrlDirectaPrograma(prog) {
+        if (!prog) return URL_IVOOX_BASE;
+        const idEpisodio = (prog.ivooxId || "").trim();
+        if (prog.ivooxUrl && prog.ivooxUrl.trim()) {
+          return prog.ivooxUrl.trim();
+        }
+        if (idEpisodio) {
+          return `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${idEpisodio}_1.html`;
+        }
+        return URL_IVOOX_BASE;
+      }
+
       function generarHtmlReproductor(prog, altoIframe = 200, esMovil = false) {
         const idEpisodio = (prog.ivooxId || "").trim();
-        const urlDirecta = prog.ivooxUrl && prog.ivooxUrl.trim()
-          ? prog.ivooxUrl.trim()
-          : (idEpisodio ? `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${idEpisodio}_1.html` : URL_IVOOX_BASE);
+        const urlDirecta = obtenerUrlDirectaPrograma(prog);
 
         if (idEpisodio) {
           const urlIframe = `https://www.ivoox.com/player_ej_${encodeURIComponent(idEpisodio)}_6_1.html?c1=ff6600`;
@@ -1879,14 +2048,24 @@
             ${esMovil ? "" : `
               <div class="mt-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-white/10 flex items-center justify-between gap-2 text-[11px]">
                 <span class="text-slate-400">Episodio iVoox ID ${escaparHtml(idEpisodio)}</span>
-                <a
-                  href="${escaparHtml(urlDirecta)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="font-semibold text-[#ff8533] hover:text-amber-300 underline transition flex-shrink-0"
-                >
-                  Abrir en iVoox ↗
-                </a>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    type="button"
+                    data-accion="copiar-url-reproductor"
+                    class="font-semibold text-cyan-300 hover:text-cyan-200 underline transition"
+                  >
+                    Copiar enlace
+                  </button>
+                  <a
+                    href="${escaparHtml(urlDirecta)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onclick="return abrirEnlaceExterno(event, this.href)"
+                    class="font-semibold text-[#ff8533] hover:text-amber-300 underline transition"
+                  >
+                    Abrir en iVoox ↗
+                  </a>
+                </div>
               </div>
             `}
           `;
@@ -1934,6 +2113,12 @@
             simuladorReproduciendo = !simuladorReproduciendo;
             renderizarTodo();
             mostrarAviso(simuladorReproduciendo ? "Reproduciendo señal simulada" : "Simulación en pausa");
+          });
+        }
+        const btnCopiar = contenedor.querySelector('[data-accion="copiar-url-reproductor"]');
+        if (btnCopiar) {
+          btnCopiar.addEventListener("click", () => {
+            copiarEnlacePortapapeles(urlActivoActual);
           });
         }
       }
@@ -1986,9 +2171,8 @@
         }
 
         const progActivo = programas[indiceSeleccionado] || programas[0];
-        const urlDirecta = progActivo.ivooxUrl && progActivo.ivooxUrl.trim()
-          ? progActivo.ivooxUrl.trim()
-          : URL_IVOOX_BASE;
+        const urlDirecta = obtenerUrlDirectaPrograma(progActivo);
+        urlActivoActual = urlDirecta;
 
         document.getElementById("movil-prog-numero").textContent = `PROG. ${String(indiceSeleccionado + 1).padStart(2, "0")}`;
         document.getElementById("movil-prog-categoria").textContent = progActivo.categoria;
@@ -2009,7 +2193,7 @@
           const colorPunto = prog.color || PALETA_NODOS[idx % PALETA_NODOS.length];
 
           const item = document.createElement("article");
-          item.className = `rounded-xl p-3 border transition ${
+          item.className = `rounded-xl p-2.5 border transition ${
             esActivo
               ? "bg-[#ff6600]/20 border-[#ff6600] shadow-md"
               : "bg-slate-900/85 border-white/10"
@@ -2020,38 +2204,38 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
                   <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${escaparHtml(colorPunto)}"></span>
-                  <span class="text-[#ff8533]">PROG. ${String(idx + 1).padStart(2, "0")}</span>
+                  <span class="text-[#ff8533] flex-shrink-0">PROG. ${String(idx + 1).padStart(2, "0")}</span>
                   <span class="text-slate-500">·</span>
                   <span class="text-cyan-300 truncate">${escaparHtml(prog.categoria)}</span>
                   <span class="text-slate-400 ml-auto flex-shrink-0">${escaparHtml(prog.duracion || "15:00")}</span>
                 </div>
-                <h3 class="text-xs sm:text-sm font-bold text-white mt-1 leading-snug">
+                <h3 class="text-xs font-bold text-white mt-0.5 leading-snug">
                   ${escaparHtml(prog.titulo)}
                 </h3>
-                <p class="text-[11px] text-slate-300 mt-1 line-clamp-2 leading-relaxed">
+                <p class="text-[11px] text-slate-300 mt-0.5 line-clamp-2 leading-relaxed">
                   ${escaparHtml(prog.descripcion)}
                 </p>
               </div>
             </div>
 
-            <div class="mt-2.5 flex items-center gap-2">
+            <div class="mt-2 flex items-center gap-1.5">
               <button
                 type="button"
                 data-accion="reproducir-movil"
-                class="flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
+                class="flex-1 py-2 px-2.5 rounded-lg text-[11px] font-bold transition flex items-center justify-center gap-1 ${
                   esActivo
                     ? "bg-emerald-500/25 text-emerald-200 border border-emerald-400/45"
                     : "bg-[#ff6600] hover:bg-[#ff7b24] text-slate-950 shadow"
                 }"
               >
-                <span>${esActivo ? "● Cargado arriba" : "▶ Reproducir aquí"}</span>
+                <span>${esActivo ? "● Cargado arriba" : "▶ Escuchar aquí"}</span>
               </button>
 
               <button
                 type="button"
                 data-accion="eliminar-movil"
                 title="Eliminar programa"
-                class="py-2.5 px-3 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-400/30"
+                class="py-2 px-2.5 rounded-lg text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-400/30 flex-shrink-0"
               >
                 Eliminar
               </button>
@@ -2070,6 +2254,14 @@
           listaMovil.appendChild(item);
         });
       }
+
+      document.getElementById("movil-btn-copiar-enlace").addEventListener("click", () => {
+        copiarEnlacePortapapeles(urlActivoActual);
+      });
+
+      document.getElementById("detalle-btn-copiar-enlace").addEventListener("click", () => {
+        copiarEnlacePortapapeles(urlActivoActual);
+      });
 
       function renderizarPanelEscritorio() {
         const contReproductor = document.getElementById("contenedor-reproductor");
@@ -2097,10 +2289,8 @@
         document.getElementById("detalle-titulo").textContent = prog.titulo;
         document.getElementById("detalle-descripcion").textContent = prog.descripcion;
 
-        const idEpisodio = (prog.ivooxId || "").trim();
-        const urlDirecta = prog.ivooxUrl && prog.ivooxUrl.trim()
-          ? prog.ivooxUrl.trim()
-          : (idEpisodio ? `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${idEpisodio}_1.html` : URL_IVOOX_BASE);
+        const urlDirecta = obtenerUrlDirectaPrograma(prog);
+        urlActivoActual = urlDirecta;
 
         enlaceIvoox.href = urlDirecta;
         enlaceIvoox.classList.remove("hidden");
@@ -2179,13 +2369,14 @@
       }
 
       // =====================================================================
-      // 8. PROTECCIÓN CON CONTRASEÑA ("Radio1995")
+      // 8. CONTROL DE SEGURIDAD CON CONTRASEÑA ("Radio1995")
       // =====================================================================
       const modalSeguridad = document.getElementById("modal-seguridad");
       const tarjetaModalSeguridad = document.getElementById("tarjeta-modal-seguridad");
       const formularioSeguridad = document.getElementById("formulario-seguridad");
       const campoContrasena = document.getElementById("campo-contrasena");
       const mensajeErrorContrasena = document.getElementById("mensaje-error-contrasena");
+      const subtituloAccionPendiente = document.getElementById("subtitulo-accion-pendiente");
 
       function actualizarInterfazEstadoEdicion() {
         const insignia = document.getElementById("insignia-estado-edicion");
@@ -2194,12 +2385,12 @@
         const btnBloquear = document.getElementById("btn-bloquear-manual");
 
         if (edicionDesbloqueada) {
-          insignia.className = "inline-flex items-center gap-1.5 px-2 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-400/45";
+          insignia.className = "inline-flex items-center gap-1 md:gap-1.5 px-1.5 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-emerald-950/90 text-emerald-300 border border-emerald-400/40";
           emojiCandado.textContent = "🔓";
           textoEstado.textContent = "Edición desbloqueada";
           btnBloquear.classList.remove("hidden");
         } else {
-          insignia.className = "inline-flex items-center gap-1.5 px-2 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/35";
+          insignia.className = "inline-flex items-center gap-1 md:gap-1.5 px-1.5 md:px-3 py-1 md:py-2 rounded-lg md:rounded-xl text-[11px] md:text-xs font-bold bg-slate-900/90 text-amber-300 border border-amber-400/35";
           emojiCandado.textContent = "🔒";
           textoEstado.textContent = "Edición bloqueada";
           btnBloquear.classList.add("hidden");
@@ -2208,44 +2399,24 @@
 
       function solicitarAccionProtegida(accion) {
         if (edicionDesbloqueada) {
-          ejecutarAccionProtegida(accion);
+          ejecutarAccionAutorizada(accion);
           return;
         }
 
         accionPendiente = accion;
-        const subtitulo = document.getElementById("subtitulo-accion-pendiente");
-        if (accion.tipo === "eliminar") {
-          const prog = programas[accion.indice];
-          subtitulo.textContent = prog
-            ? `Eliminar programa: "${prog.titulo}"`
-            : "Eliminar programa de la parrilla";
-        } else if (accion.tipo === "restaurar") {
-          subtitulo.textContent = "Restaurar parrilla por defecto";
-        } else {
-          subtitulo.textContent = "Desbloquear gestión y añadir programas";
-        }
+        const descripcionesAccion = {
+          abrir_gestion: "Abrir panel para añadir, quitar o publicar programas",
+          eliminar: "Eliminar programa seleccionado de la parrilla",
+          restaurar: "Restaurar la parrilla original de Radio Traviesa"
+        };
+        subtituloAccionPendiente.textContent = descripcionesAccion[accion.tipo] || "Acceso protegido para edición";
 
-        abrirModalSeguridad();
-      }
-
-      function ejecutarAccionProtegida(accion) {
-        if (!accion) return;
-
-        if (accion.tipo === "abrir_gestion") {
-          abrirModalGestion();
-        } else if (accion.tipo === "eliminar") {
-          eliminarProgramaPorIndice(accion.indice);
-        } else if (accion.tipo === "restaurar") {
-          restaurarParrillaPorDefecto();
-        }
-      }
-
-      function abrirModalSeguridad() {
         campoContrasena.value = "";
         campoContrasena.type = "password";
         document.getElementById("icono-ojo-mostrar").classList.remove("hidden");
         document.getElementById("icono-ojo-ocultar").classList.add("hidden");
         mensajeErrorContrasena.classList.add("hidden");
+
         modalSeguridad.classList.remove("hidden");
         modalSeguridad.classList.add("flex");
         setTimeout(() => campoContrasena.focus(), 60);
@@ -2258,12 +2429,28 @@
         mensajeErrorContrasena.classList.add("hidden");
       }
 
+      function ejecutarAccionAutorizada(accion) {
+        if (!accion) return;
+        if (accion.tipo === "abrir_gestion") {
+          abrirModalGestion();
+        } else if (accion.tipo === "eliminar") {
+          eliminarProgramaPorIndice(accion.indice);
+        } else if (accion.tipo === "restaurar") {
+          restaurarParrillaPorDefecto();
+        }
+      }
+
       document.getElementById("btn-ver-contrasena").addEventListener("click", () => {
-        const oculto = campoContrasena.type === "password";
-        campoContrasena.type = oculto ? "text" : "password";
-        document.getElementById("icono-ojo-mostrar").classList.toggle("hidden", oculto);
-        document.getElementById("icono-ojo-ocultar").classList.toggle("hidden", !oculto);
+        const esOculta = campoContrasena.type === "password";
+        campoContrasena.type = esOculta ? "text" : "password";
+        document.getElementById("icono-ojo-mostrar").classList.toggle("hidden", esOculta);
+        document.getElementById("icono-ojo-ocultar").classList.toggle("hidden", !esOculta);
         campoContrasena.focus();
+      });
+
+      document.getElementById("btn-cancelar-seguridad").addEventListener("click", () => {
+        accionPendiente = null;
+        cerrarModalSeguridad();
       });
 
       formularioSeguridad.addEventListener("submit", (e) => {
@@ -2275,43 +2462,32 @@
           accionPendiente = null;
           cerrarModalSeguridad();
           mostrarAviso("Edición desbloqueada correctamente");
-          ejecutarAccionProtegida(pendiente);
+          if (pendiente) {
+            ejecutarAccionAutorizada(pendiente);
+          }
         } else {
           mensajeErrorContrasena.classList.remove("hidden");
           tarjetaModalSeguridad.classList.remove("sacudida-error");
           void tarjetaModalSeguridad.offsetWidth;
           tarjetaModalSeguridad.classList.add("sacudida-error");
+          campoContrasena.focus();
           campoContrasena.select();
-        }
-      });
-
-      document.getElementById("btn-cancelar-seguridad").addEventListener("click", () => {
-        accionPendiente = null;
-        cerrarModalSeguridad();
-      });
-
-      modalSeguridad.addEventListener("click", (e) => {
-        if (e.target === modalSeguridad) {
-          accionPendiente = null;
-          cerrarModalSeguridad();
         }
       });
 
       document.getElementById("btn-bloquear-manual").addEventListener("click", () => {
         edicionDesbloqueada = false;
-        accionPendiente = null;
         actualizarInterfazEstadoEdicion();
         cerrarModalGestion();
-        mostrarAviso("Edición bloqueada de nuevo");
+        mostrarAviso("Edición bloqueada nuevamente");
       });
 
       // =====================================================================
-      // 9. GESTIÓN DE PROGRAMAS Y DESCARGA LIMPIA DE index.html
+      // 9. GESTIÓN DE PARRILLA: AÑADIR, ELIMINAR Y RESTAURAR PROGRAMAS
       // =====================================================================
       const modalGestion = document.getElementById("modal-gestion");
       const formularioPrograma = document.getElementById("formulario-programa");
       const entradaEnlaceIvoox = document.getElementById("entrada-enlace-ivoox");
-      const ayudaIdIvoox = document.getElementById("ayuda-id-ivoox");
 
       function abrirModalGestion() {
         renderizarListaModal();
@@ -2324,28 +2500,10 @@
         modalGestion.classList.remove("flex");
       }
 
-      document.getElementById("btn-abrir-gestion").addEventListener("click", () => {
-        solicitarAccionProtegida({ tipo: "abrir_gestion" });
-      });
-
-      document.getElementById("btn-cerrar-gestion").addEventListener("click", cerrarModalGestion);
-      modalGestion.addEventListener("click", (e) => {
-        if (e.target === modalGestion) cerrarModalGestion();
-      });
-
-      document.getElementById("btn-eliminar-actual").addEventListener("click", () => {
-        if (programas.length === 0) return;
-        solicitarAccionProtegida({ tipo: "eliminar", indice: indiceSeleccionado });
-      });
-
-      document.getElementById("btn-restaurar-defecto").addEventListener("click", () => {
-        solicitarAccionProtegida({ tipo: "restaurar" });
-      });
-
-      function eliminarProgramaPorIndice(idx) {
-        if (idx < 0 || idx >= programas.length) return;
-        const eliminado = programas[idx];
-        programas.splice(idx, 1);
+      function eliminarProgramaPorIndice(indice) {
+        if (indice < 0 || indice >= programas.length) return;
+        const eliminado = programas[indice];
+        programas.splice(indice, 1);
 
         if (indiceSeleccionado >= programas.length) {
           indiceSeleccionado = Math.max(0, programas.length - 1);
@@ -2355,7 +2513,7 @@
         reconstruirNodos3D();
         renderizarTodo();
         renderizarListaModal();
-        mostrarAviso(`Eliminado: «${eliminado.titulo}». Descarga index.html para publicar.`);
+        mostrarAviso(`Programa eliminado: ${eliminado.titulo}`);
       }
 
       function restaurarParrillaPorDefecto() {
@@ -2366,21 +2524,66 @@
         reconstruirNodos3D();
         renderizarTodo();
         renderizarListaModal();
-        enfocarCamaraEnEstacion(0);
-        mostrarAviso("Parrilla por defecto restaurada");
+        mostrarAviso("Parrilla original restaurada");
       }
 
-      entradaEnlaceIvoox.addEventListener("input", () => {
-        const valor = entradaEnlaceIvoox.value.trim();
-        if (!valor) {
-          ayudaIdIvoox.innerHTML = "Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.";
+      function renderizarListaModal() {
+        const listaModal = document.getElementById("lista-programas-modal");
+        const contadorModal = document.getElementById("contador-lista-modal");
+        contadorModal.textContent = `${programas.length} ${programas.length === 1 ? "programa" : "programas"}`;
+        listaModal.innerHTML = "";
+
+        if (programas.length === 0) {
+          listaModal.innerHTML = '<p class="text-xs text-slate-400 p-3 rounded-xl bg-slate-950/70 border border-white/10 text-center">No hay programas en la parrilla actual.</p>';
           return;
         }
-        const idDetectado = extraerIdIvoox(valor);
+
+        programas.forEach((prog, idx) => {
+          const fila = document.createElement("div");
+          fila.className = "flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/80 border border-white/10";
+          fila.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="text-[10px] font-bold text-[#ff8533] uppercase">
+                PROG. ${String(idx + 1).padStart(2, "0")} · ${escaparHtml(prog.categoria)}
+              </div>
+              <div class="text-xs font-bold text-white truncate">${escaparHtml(prog.titulo)}</div>
+            </div>
+            <button
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-400/35 transition flex-shrink-0"
+            >
+              Eliminar
+            </button>
+          `;
+          fila.querySelector("button").addEventListener("click", () => {
+            eliminarProgramaPorIndice(idx);
+          });
+          listaModal.appendChild(fila);
+        });
+      }
+
+      document.getElementById("btn-abrir-gestion").addEventListener("click", () => {
+        solicitarAccionProtegida({ tipo: "abrir_gestion" });
+      });
+
+      document.getElementById("btn-cerrar-gestion").addEventListener("click", cerrarModalGestion);
+
+      document.getElementById("btn-eliminar-actual").addEventListener("click", () => {
+        if (programas.length === 0) return;
+        solicitarAccionProtegida({ tipo: "eliminar", indice: indiceSeleccionado });
+      });
+
+      document.getElementById("btn-restaurar-defecto").addEventListener("click", () => {
+        solicitarAccionProtegida({ tipo: "restaurar" });
+      });
+
+      entradaEnlaceIvoox.addEventListener("input", () => {
+        const ayuda = document.getElementById("ayuda-id-ivoox");
+        const idDetectado = extraerIdIvoox(entradaEnlaceIvoox.value);
         if (idDetectado) {
-          ayudaIdIvoox.innerHTML = `<span class="text-emerald-400 font-semibold">✓ ID numérico de iVoox detectado: ${idDetectado}</span>`;
+          ayuda.innerHTML = `<span class="text-emerald-300 font-semibold">✓ ID de iVoox detectado: ${escaparHtml(idDetectado)}</span>`;
         } else {
-          ayudaIdIvoox.innerHTML = '<span class="text-amber-300">No se detecta un ID numérico de iVoox; se reproducirá con el visualizador de estudio simulado.</span>';
+          ayuda.textContent = "Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.";
         }
       });
 
@@ -2391,29 +2594,30 @@
           return;
         }
 
-        const enlaceBruto = entradaEnlaceIvoox.value.trim();
-        const idExtraido = extraerIdIvoox(enlaceBruto);
         const titulo = document.getElementById("entrada-titulo").value.trim();
         const categoria = document.getElementById("entrada-categoria").value.trim();
         const duracion = document.getElementById("entrada-duracion").value.trim();
         const descripcion = document.getElementById("entrada-descripcion").value.trim();
+        const rawEnlace = entradaEnlaceIvoox.value.trim();
 
         if (!titulo || !categoria || !duracion || !descripcion) {
-          mostrarAviso("Completa título, categoría, duración y descripción");
+          mostrarAviso("Completa todos los campos obligatorios (*)");
           return;
         }
 
-        const urlFinal = idExtraido
-          ? (/^https?:\/\//i.test(enlaceBruto)
-              ? enlaceBruto
-              : `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${idExtraido}_1.html`)
-          : "";
+        const ivooxId = extraerIdIvoox(rawEnlace);
+        let ivooxUrl = "";
+        if (/^https?:\/\//i.test(rawEnlace)) {
+          ivooxUrl = rawEnlace;
+        } else if (ivooxId) {
+          ivooxUrl = `https://www.ivoox.com/en/radio-traviesa-audios-mp3_rf_${ivooxId}_1.html`;
+        }
 
         const nuevoPrograma = {
           id: "prog-" + Date.now(),
           titulo,
-          ivooxId: idExtraido,
-          ivooxUrl: urlFinal,
+          ivooxId,
+          ivooxUrl,
           categoria,
           duracion,
           descripcion,
@@ -2421,64 +2625,17 @@
         };
 
         programas.push(nuevoPrograma);
-        indiceSeleccionado = programas.length - 1;
-        estacionActiva = true;
-
         guardarProgramasEnStorage();
-        reconstruirNodos3D();
-        renderizarTodo();
-        renderizarListaModal();
-        enfocarCamaraEnEstacion(indiceSeleccionado);
-
         formularioPrograma.reset();
-        ayudaIdIvoox.innerHTML = "Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.";
-        mostrarAviso("Programa añadido. Pulsa «Descargar index.html para publicar».");
+        document.getElementById("ayuda-id-ivoox").textContent = "Si pegas un enlace de iVoox se extraerá el ID automáticamente. Si lo dejas vacío se usará el visualizador de estudio simulado.";
+
+        renderizarListaModal();
+        seleccionarPrograma(programas.length - 1, true);
+        mostrarAviso("Programa añadido. Pulsa «Descargar index.html» para publicar.");
       });
 
-      function renderizarListaModal() {
-        const contenedorLista = document.getElementById("lista-programas-modal");
-        const contadorModal = document.getElementById("contador-lista-modal");
-        contadorModal.textContent = `${programas.length} ${programas.length === 1 ? "programa" : "programas"}`;
-
-        contenedorLista.innerHTML = "";
-        if (programas.length === 0) {
-          contenedorLista.innerHTML = '<div class="p-3 rounded-xl bg-slate-900/80 border border-white/10 text-xs text-slate-400">La parrilla está vacía. Añade un programa desde el formulario de la izquierda.</div>';
-          return;
-        }
-
-        programas.forEach((prog, idx) => {
-          const fila = document.createElement("div");
-          fila.className = "p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-between gap-2.5";
-
-          fila.innerHTML = `
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${escaparHtml(prog.color || "#ff6600")}"></span>
-                <span class="text-[11px] font-bold text-[#ff8533]">PROG. ${String(idx + 1).padStart(2, "0")}</span>
-                <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 truncate">${escaparHtml(prog.categoria)}</span>
-              </div>
-              <p class="text-xs font-bold text-white truncate mt-1">${escaparHtml(prog.titulo)}</p>
-            </div>
-
-            <button
-              type="button"
-              data-accion="eliminar-fila"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-400/30 transition flex-shrink-0"
-            >
-              Eliminar
-            </button>
-          `;
-
-          fila.querySelector('[data-accion="eliminar-fila"]').addEventListener("click", () => {
-            solicitarAccionProtegida({ tipo: "eliminar", indice: idx });
-          });
-
-          contenedorLista.appendChild(fila);
-        });
-      }
-
       // =====================================================================
-      // 10. DESCARGA DE index.html LIMPIO (SIN ETIQUETA <base> DE VISTA PREVIA)
+      // 10. DESCARGA DE index.html LIMPIO (SIN <base> NI <canvas> DUPLICADOS)
       // =====================================================================
       document.getElementById("btn-descargar-html-publicar").addEventListener("click", () => {
         if (!edicionDesbloqueada) {
@@ -2508,9 +2665,10 @@
         const bloqueVersionNuevo = `${marcaVersionInicio} const VERSION_PARRILLA = "${nuevaVersion}"; ${marcaVersionFin}`;
         const bloqueProgramasNuevo = `${marcaProgramasInicio} const PROGRAMAS_INICIALES = ${jsonProgramasSeguro}; ${marcaProgramasFin}`;
 
-        // Limpiar cualquier etiqueta <base ...> o scripts inyectados por entornos de vista previa
+        // Limpiar cualquier etiqueta <base>, <canvas> dinámico o scripts inyectados por vista previa
         let htmlLimpio = PLANTILLA_HTML_PRISTINA
           .replace(/<base\b[^>]*>/gi, "")
+          .replace(/<canvas\b[^>]*>[\s\S]*?<\/canvas>/gi, "")
           .replace(/<script>\s*\(function\s*\(\)\s*\{\s*if\s*\(window\.__atariInitRender[\s\S]*?<\/script>/gi, "");
 
         htmlLimpio = htmlLimpio
